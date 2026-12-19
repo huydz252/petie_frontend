@@ -429,11 +429,17 @@ class _HomePageState extends State<HomePage> {
 
   Widget _profileView(AppState state, {required bool inline}) => ProfilePage(
     state: state,
-    demoMode: bloc.repository.demo,
     onEditProfile: () {
       if (!inline) Navigator.pop(context);
       _editProfile(state);
     },
+    onRefresh: () => bloc.add(LoadApp()),
+    onLogout: bloc.repository.demo
+        ? null
+        : () {
+            if (!inline) Navigator.pop(context);
+            bloc.add(Mutate((repository) => repository.logout()));
+          },
     onCreatePost: () {
       if (!inline) Navigator.pop(context);
       setState(() => tab = 0);

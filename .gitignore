@@ -50,6 +50,8 @@ migrate_working_dir/
 !/screenshots/mobile-explore-navigation.png
 !/screenshots/web-comment-likes.png
 !/screenshots/mobile-comment-likes.png
+!/screenshots/web-profile-actions.png
+!/screenshots/mobile-profile-actions.png
 
 # Symbolication related
 app.*.symbols

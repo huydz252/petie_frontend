@@ -11,18 +11,20 @@ const _purple = Color(0xFF833AB4);
 
 class ProfilePage extends StatelessWidget {
   final AppState state;
-  final bool demoMode;
   final VoidCallback onCreatePost;
   final VoidCallback onEditProfile;
+  final VoidCallback onRefresh;
+  final VoidCallback? onLogout;
   final ValueChanged<Map<String, dynamic>> onPostSelected;
   final VoidCallback onAddPet;
 
   const ProfilePage({
     super.key,
     required this.state,
-    required this.demoMode,
     required this.onCreatePost,
     required this.onEditProfile,
+    required this.onRefresh,
+    this.onLogout,
     required this.onPostSelected,
     required this.onAddPet,
   });
@@ -55,6 +57,10 @@ class ProfilePage extends StatelessWidget {
           authorName.startsWith('$normalizedName &');
     }).toList();
     final gallery = ownPosts;
+    final totalLikes = ownPosts.fold<int>(
+      0,
+      (total, post) => total + ((post['likeCount'] as num?)?.toInt() ?? 0),
+    );
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
@@ -64,12 +70,32 @@ class ProfilePage extends StatelessWidget {
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Cài đặt',
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Cài đặt hồ sơ sẽ sớm có mặt.')),
-            ),
+          PopupMenuButton<String>(
+            tooltip: 'Tùy chọn hồ sơ',
             icon: const Icon(Icons.menu_rounded),
+            onSelected: (value) {
+              if (value == 'refresh') onRefresh();
+              if (value == 'logout') onLogout?.call();
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(
+                value: 'refresh',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.refresh_rounded),
+                  title: Text('Làm mới hồ sơ'),
+                ),
+              ),
+              if (onLogout != null)
+                const PopupMenuItem(
+                  value: 'logout',
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.logout_rounded),
+                    title: Text('Đăng xuất'),
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -98,7 +124,7 @@ class ProfilePage extends StatelessWidget {
                       children: [
                         _stat('${gallery.length}', 'Bài viết'),
                         _stat('${pets.length}', 'Bạn nhỏ'),
-                        _stat(demoMode ? '214' : '0', 'Theo dõi'),
+                        _stat('$totalLikes', 'Lượt thích'),
                       ],
                     ),
                   ),
