@@ -241,7 +241,17 @@ class _HomePageState extends State<HomePage> {
                           1 => _pets(state),
                           2 => _sos(state),
                           3 => _health(state),
-                          _ => _rooms(state),
+                          4 => _rooms(state),
+                          5 when desktopWeb => _exploreView(state),
+                          6 when desktopWeb => _profileView(
+                            state,
+                            inline: true,
+                          ),
+                          7 when desktopWeb => _activityView(
+                            state,
+                            inline: true,
+                          ),
+                          _ => _feed(state),
                         },
                       ),
                     ),
@@ -273,7 +283,7 @@ class _HomePageState extends State<HomePage> {
         bottomNavigationBar: desktopWeb
             ? null
             : NavigationBar(
-                selectedIndex: tab,
+                selectedIndex: tab < 5 ? tab : 0,
                 onDestinationSelected: (value) => setState(() => tab = value),
                 labelBehavior:
                     NavigationDestinationLabelBehavior.onlyShowSelected,
@@ -304,7 +314,7 @@ class _HomePageState extends State<HomePage> {
   Widget _desktopSidebar(AppState state) {
     final entries = <(IconData, String, VoidCallback, bool)>[
       (Icons.home_rounded, 'Bảng tin', () => setState(() => tab = 0), tab == 0),
-      (Icons.search_rounded, 'Khám phá', () => _openExplore(state), false),
+      (Icons.search_rounded, 'Khám phá', () => _openExplore(state), tab == 5),
       (Icons.pets_rounded, 'Thú cưng', () => setState(() => tab = 1), tab == 1),
       (Icons.radar_rounded, 'SOS', () => setState(() => tab = 2), tab == 2),
       (
@@ -323,9 +333,14 @@ class _HomePageState extends State<HomePage> {
         Icons.notifications_none_rounded,
         'Hoạt động',
         () => _openActivity(state),
-        false,
+        tab == 7,
       ),
-      (Icons.person_outline_rounded, 'Hồ sơ', () => _openProfile(state), false),
+      (
+        Icons.person_outline_rounded,
+        'Hồ sơ',
+        () => _openProfile(state),
+        tab == 6,
+      ),
     ];
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
@@ -399,57 +414,80 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  void _openProfile(AppState state) => Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => ProfilePage(
-        state: state,
-        demoMode: bloc.repository.demo,
-        onEditProfile: () {
-          Navigator.pop(context);
-          _editProfile(state);
-        },
-        onCreatePost: () {
-          Navigator.pop(context);
-          setState(() => tab = 0);
-          _create(state);
-        },
-        onPostSelected: _comments,
-        onAddPet: () {
-          Navigator.pop(context);
-          setState(() => tab = 1);
-        },
-      ),
-    ),
+  bool get _desktopWeb => kIsWeb && MediaQuery.sizeOf(context).width >= 900;
+
+  void _openProfile(AppState state) {
+    if (_desktopWeb) {
+      setState(() => tab = 6);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => _profileView(state, inline: false)),
+    );
+  }
+
+  Widget _profileView(AppState state, {required bool inline}) => ProfilePage(
+    state: state,
+    demoMode: bloc.repository.demo,
+    onEditProfile: () {
+      if (!inline) Navigator.pop(context);
+      _editProfile(state);
+    },
+    onCreatePost: () {
+      if (!inline) Navigator.pop(context);
+      setState(() => tab = 0);
+      _create(state);
+    },
+    onPostSelected: _comments,
+    onAddPet: () {
+      if (!inline) Navigator.pop(context);
+      setState(() => tab = 1);
+    },
   );
 
-  void _openActivity(AppState state) => Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => ActivityPage(
-        state: state,
-        onMedicalSelected: (item) {
-          Navigator.pop(context);
-          setState(() {
-            tab = 3;
-            selectedPet = item['petId']?.toString();
-          });
-        },
-        onSosSelected: (item) {
-          Navigator.pop(context);
-          setState(() => tab = 2);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _sosDetail(item);
-          });
-        },
-        onRoomSelected: (room) => Navigator.pushReplacement(
+  void _openActivity(AppState state) {
+    if (_desktopWeb) {
+      setState(() => tab = 7);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => _activityView(state, inline: false)),
+    );
+  }
+
+  Widget _activityView(AppState state, {required bool inline}) => ActivityPage(
+    state: state,
+    onMedicalSelected: (item) {
+      if (!inline) Navigator.pop(context);
+      setState(() {
+        tab = 3;
+        selectedPet = item['petId']?.toString();
+      });
+    },
+    onSosSelected: (item) {
+      if (!inline) Navigator.pop(context);
+      setState(() => tab = 2);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _sosDetail(item);
+      });
+    },
+    onRoomSelected: (room) {
+      if (inline) {
+        setState(() {
+          selectedRoom = room;
+          tab = 4;
+        });
+      } else {
+        Navigator.pushReplacement(
           context,
           MaterialPageRoute(
             builder: (_) => ChatPage(repository: bloc.repository, room: room),
           ),
-        ),
-      ),
-    ),
+        );
+      }
+    },
   );
   void _editProfile(AppState state) => _form(
     'Chỉnh sửa hồ sơ',
@@ -2448,16 +2486,22 @@ class _HomePageState extends State<HomePage> {
     ).whenComplete(captionController.dispose);
   }
 
-  void _openExplore(AppState state) => Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) =>
-          ExplorePage(state: state, onPostSelected: _openExplorePost),
-    ),
-  );
+  Widget _exploreView(AppState state) =>
+      ExplorePage(state: state, onPostSelected: _openExplorePost);
+
+  void _openExplore(AppState state) {
+    if (_desktopWeb) {
+      setState(() => tab = 5);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => _exploreView(state)),
+    );
+  }
 
   void _openExplorePost(Json post) {
-    Navigator.pop(context);
+    if (!_desktopWeb) Navigator.pop(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _comments(post);
     });
