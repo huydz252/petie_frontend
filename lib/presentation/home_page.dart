@@ -34,6 +34,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int tab = 0;
   bool sidebarExpanded = true;
+  bool uploadingAvatar = false;
   Json? selectedRoom;
   final roomSearchController = TextEditingController();
   String roomQuery = '';
@@ -423,7 +424,11 @@ class _HomePageState extends State<HomePage> {
     }
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => _profileView(state, inline: false)),
+      MaterialPageRoute(
+        builder: (_) => BlocBuilder<AppBloc, AppState>(
+          builder: (_, latest) => _profileView(latest, inline: false),
+        ),
+      ),
     );
   }
 
@@ -434,6 +439,7 @@ class _HomePageState extends State<HomePage> {
       _editProfile(state);
     },
     onRefresh: () => bloc.add(LoadApp()),
+    onChangeAvatar: _changeAvatar,
     onLogout: bloc.repository.demo
         ? null
         : () {
@@ -503,6 +509,41 @@ class _HomePageState extends State<HomePage> {
     initial: state.data['profile'] as Map<String, dynamic>? ?? const {},
     optional: {'avatarUrl'},
   );
+
+  Future<void> _changeAvatar() async {
+    if (uploadingAvatar) return;
+    uploadingAvatar = true;
+    try {
+      final image = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1200,
+        imageQuality: 85,
+      );
+      if (image == null) return;
+      final extension = image.name.split('.').last.toLowerCase();
+      const allowed = {'jpeg', 'jpg', 'png', 'webp'};
+      final url = await bloc.repository.uploadImage(
+        await image.readAsBytes(),
+        allowed.contains(extension) ? extension : 'jpeg',
+      );
+      bloc.add(
+        Mutate((repository) => repository.updateProfile({'avatarUrl': url})),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Không thể cập nhật ảnh đại diện. Hãy thử ảnh dưới 4 MB.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      uploadingAvatar = false;
+    }
+  }
+
   Widget _feed(AppState state) {
     final posts = state.list('posts').where((post) {
       if (species == 'ALL') return true;

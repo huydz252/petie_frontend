@@ -52,6 +52,8 @@ migrate_working_dir/
 !/screenshots/mobile-comment-likes.png
 !/screenshots/web-profile-actions.png
 !/screenshots/mobile-profile-actions.png
+!/screenshots/web-profile-avatar-upload.png
+!/screenshots/mobile-profile-avatar-upload.png
 
 # Symbolication related
 app.*.symbols

@@ -203,7 +203,7 @@ class AppRepository implements PetRepository {
       await api.dio.patch('/users/me', data: data);
       return;
     }
-    (local['profile'] as Json).addAll(data);
+    local['profile'] = {...Json.from(local['profile'] as Map), ...data};
     await _save();
   }
 

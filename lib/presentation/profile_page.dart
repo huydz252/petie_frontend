@@ -13,6 +13,7 @@ class ProfilePage extends StatelessWidget {
   final AppState state;
   final VoidCallback onCreatePost;
   final VoidCallback onEditProfile;
+  final VoidCallback onChangeAvatar;
   final VoidCallback onRefresh;
   final VoidCallback? onLogout;
   final ValueChanged<Map<String, dynamic>> onPostSelected;
@@ -23,6 +24,7 @@ class ProfilePage extends StatelessWidget {
     required this.state,
     required this.onCreatePost,
     required this.onEditProfile,
+    required this.onChangeAvatar,
     required this.onRefresh,
     this.onLogout,
     required this.onPostSelected,
@@ -107,15 +109,38 @@ class ProfilePage extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: [_purple, _coral, _orange],
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: [_purple, _coral, _orange],
+                          ),
+                        ),
+                        child: ClipOval(child: _photo(avatar, 80)),
                       ),
-                    ),
-                    child: ClipOval(child: _photo(avatar, 80)),
+                      Positioned(
+                        right: -4,
+                        bottom: -4,
+                        child: IconButton.filled(
+                          tooltip: 'Đổi ảnh đại diện',
+                          onPressed: onChangeAvatar,
+                          iconSize: 16,
+                          constraints: const BoxConstraints(
+                            minWidth: 32,
+                            minHeight: 32,
+                          ),
+                          style: IconButton.styleFrom(
+                            backgroundColor: _coral,
+                            foregroundColor: Colors.white,
+                          ),
+                          icon: const Icon(Icons.camera_alt_rounded),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(width: 22),
                   Expanded(

@@ -49,12 +49,15 @@ void main() {
       'gender': 'FEMALE',
     });
     await repo.sendMessage('r1', 'Xin chào');
+    final avatarUrl = await repo.uploadImage([137, 80, 78, 71], 'png');
+    await repo.updateProfile({'avatarUrl': avatarUrl});
     final restored = AppRepository(prefs);
     final data = await restored.load();
     expect(data['posts'][0]['liked'], true);
     expect(data['posts'][0]['likeCount'], 129);
     expect(data['pets'][0]['name'], 'Test');
     expect((await restored.messages('r1')).last['content'], 'Xin chào');
+    expect(data['profile']['avatarUrl'], avatarUrl);
   });
   test('saved posts persist and are isolated from production', () async {
     SharedPreferences.setMockInitialValues({});
