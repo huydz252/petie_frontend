@@ -12,6 +12,7 @@ import 'package:geolocator/geolocator.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:latlong2/latlong.dart';
@@ -31,6 +32,8 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int tab = 0;
+  bool sidebarExpanded = true;
+  Json? selectedRoom;
   String species = 'ALL';
   String? selectedPet;
   final Set<String> viewedStories = {};
@@ -49,168 +52,192 @@ class _HomePageState extends State<HomePage> {
       }
       final screenWidth = MediaQuery.sizeOf(context).width;
       final compactToolbar = screenWidth < 600;
+      final desktopWeb = kIsWeb && screenWidth >= 900;
       return Scaffold(
-        appBar: AppBar(
-          toolbarHeight: 64,
-          title: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: const BoxDecoration(
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [instaPurple, coral, instaOrange],
-                    ),
+        appBar: desktopWeb
+            ? null
+            : AppBar(
+                toolbarHeight: 64,
+                title: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: const BoxDecoration(
+                          borderRadius: BorderRadius.all(Radius.circular(12)),
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [instaPurple, coral, instaOrange],
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.pets_rounded,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(width: 9),
+                      ShaderMask(
+                        blendMode: BlendMode.srcIn,
+                        shaderCallback: (bounds) => const LinearGradient(
+                          colors: [instaPurple, coral, instaOrange],
+                        ).createShader(bounds),
+                        child: const Text(
+                          'petie',
+                          style: TextStyle(
+                            fontSize: 29,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -1.3,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      if (bloc.repository.demo && !compactToolbar)
+                        const Chip(
+                          label: Text('DEMO', style: TextStyle(fontSize: 10)),
+                        ),
+                    ],
                   ),
-                  child: const Icon(Icons.pets_rounded, color: Colors.white),
                 ),
-                const SizedBox(width: 9),
-                ShaderMask(
-                  blendMode: BlendMode.srcIn,
-                  shaderCallback: (bounds) => const LinearGradient(
-                    colors: [instaPurple, coral, instaOrange],
-                  ).createShader(bounds),
-                  child: const Text(
-                    'petie',
-                    style: TextStyle(
-                      fontSize: 29,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -1.3,
+                actions: [
+                  if (compactToolbar)
+                    PopupMenuButton<String>(
+                      tooltip: 'Thêm tùy chọn',
+                      onSelected: (choice) {
+                        switch (choice) {
+                          case 'activity':
+                            _openActivity(state);
+                            break;
+                          case 'explore':
+                            _openExplore(state);
+                            break;
+                          case 'refresh':
+                            bloc.add(LoadApp());
+                            break;
+                          case 'logout':
+                            bloc.add(
+                              Mutate((repository) => repository.logout()),
+                            );
+                            break;
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(
+                          value: 'activity',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.notifications_none_rounded),
+                            title: Text('Hoạt động'),
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'explore',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.search_rounded),
+                            title: Text('Khám phá'),
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'refresh',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.refresh_rounded),
+                            title: Text('Làm mới'),
+                          ),
+                        ),
+                        if (!bloc.repository.demo)
+                          const PopupMenuItem(
+                            value: 'logout',
+                            child: ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(Icons.logout),
+                              title: Text('Đăng xuất'),
+                            ),
+                          ),
+                      ],
+                    )
+                  else ...[
+                    IconButton(
+                      tooltip: 'Hoạt động',
+                      onPressed: () => _openActivity(state),
+                      icon: const Icon(Icons.notifications_none_rounded),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                if (bloc.repository.demo && !compactToolbar)
-                  const Chip(
-                    label: Text('DEMO', style: TextStyle(fontSize: 10)),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            if (compactToolbar)
-              PopupMenuButton<String>(
-                tooltip: 'Thêm tùy chọn',
-                onSelected: (choice) {
-                  switch (choice) {
-                    case 'activity':
-                      _openActivity(state);
-                      break;
-                    case 'explore':
-                      _openExplore(state);
-                      break;
-                    case 'refresh':
-                      bloc.add(LoadApp());
-                      break;
-                    case 'logout':
-                      bloc.add(Mutate((repository) => repository.logout()));
-                      break;
-                  }
-                },
-                itemBuilder: (context) => [
-                  const PopupMenuItem(
-                    value: 'activity',
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.notifications_none_rounded),
-                      title: Text('Hoạt động'),
+                    IconButton(
+                      tooltip: 'Khám phá',
+                      onPressed: () => _openExplore(state),
+                      icon: const Icon(Icons.search_rounded),
                     ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'explore',
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.search_rounded),
-                      title: Text('Khám phá'),
-                    ),
-                  ),
-                  const PopupMenuItem(
-                    value: 'refresh',
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.refresh_rounded),
-                      title: Text('Làm mới'),
-                    ),
-                  ),
-                  if (!bloc.repository.demo)
-                    const PopupMenuItem(
-                      value: 'logout',
-                      child: ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(Icons.logout),
-                        title: Text('Đăng xuất'),
+                  ],
+                  Padding(
+                    padding: const EdgeInsets.only(right: 2),
+                    child: InkResponse(
+                      radius: 26,
+                      onTap: () => _openProfile(state),
+                      child: Container(
+                        width: 36,
+                        height: 36,
+                        padding: const EdgeInsets.all(2),
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: [instaPurple, coral, instaOrange],
+                          ),
+                        ),
+                        child: const CircleAvatar(
+                          backgroundColor: Color(0xFFFFF5F8),
+                          child: Icon(
+                            Icons.person_rounded,
+                            color: coral,
+                            size: 20,
+                          ),
+                        ),
                       ),
                     ),
+                  ),
+                  if (!compactToolbar)
+                    IconButton(
+                      tooltip: 'Làm mới',
+                      onPressed: () => bloc.add(LoadApp()),
+                      icon: const Icon(Icons.refresh_rounded),
+                    ),
+                  if (!compactToolbar && !bloc.repository.demo)
+                    IconButton(
+                      onPressed: () => bloc.add(Mutate((r) => r.logout())),
+                      icon: const Icon(Icons.logout),
+                    ),
                 ],
-              )
-            else ...[
-              IconButton(
-                tooltip: 'Hoạt động',
-                onPressed: () => _openActivity(state),
-                icon: const Icon(Icons.notifications_none_rounded),
               ),
-              IconButton(
-                tooltip: 'Khám phá',
-                onPressed: () => _openExplore(state),
-                icon: const Icon(Icons.search_rounded),
-              ),
-            ],
-            Padding(
-              padding: const EdgeInsets.only(right: 2),
-              child: InkResponse(
-                radius: 26,
-                onTap: () => _openProfile(state),
-                child: Container(
-                  width: 36,
-                  height: 36,
-                  padding: const EdgeInsets.all(2),
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [instaPurple, coral, instaOrange],
+        body: Row(
+          children: [
+            if (desktopWeb) _desktopSidebar(state),
+            Expanded(
+              child: Column(
+                children: [
+                  if (state.loading)
+                    const LinearProgressIndicator(minHeight: 2),
+                  Expanded(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: desktopWeb && tab == 4
+                              ? double.infinity
+                              : 760,
+                        ),
+                        child: switch (tab) {
+                          0 => _feed(state),
+                          1 => _pets(state),
+                          2 => _sos(state),
+                          3 => _health(state),
+                          _ => _rooms(state),
+                        },
+                      ),
                     ),
                   ),
-                  child: const CircleAvatar(
-                    backgroundColor: Color(0xFFFFF5F8),
-                    child: Icon(Icons.person_rounded, color: coral, size: 20),
-                  ),
-                ),
-              ),
-            ),
-            if (!compactToolbar)
-              IconButton(
-                tooltip: 'Làm mới',
-                onPressed: () => bloc.add(LoadApp()),
-                icon: const Icon(Icons.refresh_rounded),
-              ),
-            if (!compactToolbar && !bloc.repository.demo)
-              IconButton(
-                onPressed: () => bloc.add(Mutate((r) => r.logout())),
-                icon: const Icon(Icons.logout),
-              ),
-          ],
-        ),
-        body: Column(
-          children: [
-            if (state.loading) const LinearProgressIndicator(minHeight: 2),
-            Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
-                  child: switch (tab) {
-                    0 => _feed(state),
-                    1 => _pets(state),
-                    2 => _sos(state),
-                    3 => _health(state),
-                    _ => _rooms(state),
-                  },
-                ),
+                ],
               ),
             ),
           ],
@@ -234,34 +261,135 @@ class _HomePageState extends State<HomePage> {
                 ),
               )
             : null,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: tab,
-          onDestinationSelected: (value) => setState(() => tab = value),
-          labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
-              label: 'Bảng tin',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.pets_outlined),
-              label: 'Thú cưng',
-            ),
-            NavigationDestination(icon: Icon(Icons.radar), label: 'SOS'),
-            NavigationDestination(
-              icon: Icon(Icons.favorite_outline),
-              label: 'Sổ y tế',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.chat_bubble_outline),
-              label: 'Tin nhắn',
-            ),
-          ],
-        ),
+        bottomNavigationBar: desktopWeb
+            ? null
+            : NavigationBar(
+                selectedIndex: tab,
+                onDestinationSelected: (value) => setState(() => tab = value),
+                labelBehavior:
+                    NavigationDestinationLabelBehavior.onlyShowSelected,
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home),
+                    label: 'Bảng tin',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.pets_outlined),
+                    label: 'Thú cưng',
+                  ),
+                  NavigationDestination(icon: Icon(Icons.radar), label: 'SOS'),
+                  NavigationDestination(
+                    icon: Icon(Icons.favorite_outline),
+                    label: 'Sổ y tế',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.chat_bubble_outline),
+                    label: 'Tin nhắn',
+                  ),
+                ],
+              ),
       );
     },
   );
+  Widget _desktopSidebar(AppState state) {
+    final entries = <(IconData, String, VoidCallback, bool)>[
+      (Icons.home_rounded, 'Bảng tin', () => setState(() => tab = 0), tab == 0),
+      (Icons.search_rounded, 'Khám phá', () => _openExplore(state), false),
+      (Icons.pets_rounded, 'Thú cưng', () => setState(() => tab = 1), tab == 1),
+      (Icons.radar_rounded, 'SOS', () => setState(() => tab = 2), tab == 2),
+      (
+        Icons.favorite_border_rounded,
+        'Sổ y tế',
+        () => setState(() => tab = 3),
+        tab == 3,
+      ),
+      (
+        Icons.chat_bubble_outline_rounded,
+        'Tin nhắn',
+        () => setState(() => tab = 4),
+        tab == 4,
+      ),
+      (
+        Icons.notifications_none_rounded,
+        'Hoạt động',
+        () => _openActivity(state),
+        false,
+      ),
+      (Icons.person_outline_rounded, 'Hồ sơ', () => _openProfile(state), false),
+    ];
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: sidebarExpanded ? 230 : 74,
+      decoration: BoxDecoration(
+        border: Border(
+          right: BorderSide(color: Theme.of(context).dividerColor),
+        ),
+      ),
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 18, 12, 26),
+              child: Row(
+                children: [
+                  const Icon(Icons.pets_rounded, color: coral, size: 34),
+                  if (sidebarExpanded)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 12),
+                      child: Text(
+                        'petie',
+                        style: TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w900,
+                          color: coral,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            for (final entry in entries)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 2,
+                ),
+                child: ListTile(
+                  dense: true,
+                  selected: entry.$4,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  leading: Icon(entry.$1, size: 25),
+                  title: sidebarExpanded
+                      ? Text(
+                          entry.$2,
+                          style: TextStyle(
+                            fontWeight: entry.$4
+                                ? FontWeight.w800
+                                : FontWeight.w500,
+                          ),
+                        )
+                      : null,
+                  onTap: entry.$3,
+                ),
+              ),
+            const Spacer(),
+            ListTile(
+              leading: Icon(
+                sidebarExpanded ? Icons.menu_open_rounded : Icons.menu_rounded,
+              ),
+              title: sidebarExpanded ? const Text('Thu gọn') : null,
+              onTap: () => setState(() => sidebarExpanded = !sidebarExpanded),
+            ),
+            const SizedBox(height: 12),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _openProfile(AppState state) => Navigator.push(
     context,
     MaterialPageRoute(
@@ -1291,40 +1419,116 @@ class _HomePageState extends State<HomePage> {
       ),
     ),
   );
-  Widget _rooms(AppState s) => ListView(
-    padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
-    children: [
-      _sectionHeading(
-        'Hộp thư của bạn',
-        'Giữ liên lạc với cộng đồng Petie',
-        Icons.chat_bubble_rounded,
-      ),
-      const SizedBox(height: 20),
-      ...s
-          .list('rooms')
-          .map(
-            (r) => Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(colors: [instaPurple, coral]),
+  Widget _rooms(AppState s) {
+    if (kIsWeb && MediaQuery.sizeOf(context).width >= 900) {
+      final rooms = s.list('rooms');
+      final active = selectedRoom == null
+          ? rooms.firstOrNull
+          : rooms
+                .where((room) => room['id'] == selectedRoom!['id'])
+                .firstOrNull;
+      return Row(
+        children: [
+          SizedBox(
+            width: 320,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(22, 26, 16, 18),
+                  child: Text(
+                    'Tin nhắn',
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
                   ),
-                  child: const Icon(Icons.forum_outlined, color: Colors.white),
                 ),
-                title: Text(r['name'] ?? 'Người bạn Petie'),
-                subtitle: Text(r['lastMessage'] ?? 'Bắt đầu trò chuyện'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _chat(r),
-              ),
+                const Divider(height: 1),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: rooms.length,
+                    itemBuilder: (context, index) {
+                      final room = rooms[index];
+                      return ListTile(
+                        selected: active?['id'] == room['id'],
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 7,
+                        ),
+                        leading: const CircleAvatar(
+                          backgroundColor: coral,
+                          child: Icon(Icons.pets, color: Colors.white),
+                        ),
+                        title: Text(
+                          room['name'] ?? 'Người bạn Petie',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          room['lastMessage'] ?? 'Bắt đầu trò chuyện',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        onTap: () => setState(() => selectedRoom = room),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
-      if (s.list('rooms').isEmpty)
-        _empty('Mở một báo cáo SOS để liên hệ chủ thú cưng.'),
-    ],
-  );
+          VerticalDivider(width: 1, color: Theme.of(context).dividerColor),
+          Expanded(
+            child: active == null
+                ? const Center(
+                    child: Text('Chọn một cuộc trò chuyện để bắt đầu'),
+                  )
+                : ChatPage(
+                    key: ValueKey(active['id']),
+                    repository: bloc.repository,
+                    room: active,
+                  ),
+          ),
+        ],
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
+      children: [
+        _sectionHeading(
+          'Hộp thư của bạn',
+          'Giữ liên lạc với cộng đồng Petie',
+          Icons.chat_bubble_rounded,
+        ),
+        const SizedBox(height: 20),
+        ...s
+            .list('rooms')
+            .map(
+              (r) => Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(colors: [instaPurple, coral]),
+                    ),
+                    child: const Icon(
+                      Icons.forum_outlined,
+                      color: Colors.white,
+                    ),
+                  ),
+                  title: Text(r['name'] ?? 'Người bạn Petie'),
+                  subtitle: Text(r['lastMessage'] ?? 'Bắt đầu trò chuyện'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _chat(r),
+                ),
+              ),
+            ),
+        if (s.list('rooms').isEmpty)
+          _empty('Mở một báo cáo SOS để liên hệ chủ thú cưng.'),
+      ],
+    );
+  }
+
   void _chat(Json room) => Navigator.push(
     context,
     MaterialPageRoute(

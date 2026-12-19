@@ -37,6 +37,9 @@ migrate_working_dir/
 /screenshots/*.png
 !/screenshots/explore-search-desktop-final.png
 !/screenshots/explore-search-mobile-final.png
+!/screenshots/web-feed-sidebar.png
+!/screenshots/web-messages-sidebar.png
+!/screenshots/mobile-feed-after-web-nav.png
 
 # Symbolication related
 app.*.symbols
