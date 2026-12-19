@@ -56,6 +56,8 @@ migrate_working_dir/
 !/screenshots/mobile-profile-avatar-upload.png
 !/screenshots/web-story-autoplay.png
 !/screenshots/mobile-story-autoplay.png
+!/screenshots/web-account-search.png
+!/screenshots/mobile-account-search.png
 
 # Symbolication related
 app.*.symbols

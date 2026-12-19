@@ -4,10 +4,40 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:petie/main.dart';
 import 'package:petie/data/app_repository.dart';
 import 'package:petie/presentation/widgets/sos_map.dart';
+import 'package:petie/presentation/explore_page.dart';
+import 'package:petie/presentation/app_bloc.dart';
 import 'package:latlong2/latlong.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('explore finds an account and opens its posts', (tester) async {
+    final post = {
+      'id': 'p1',
+      'author': {'id': 'u1', 'fullName': 'Mai Anh'},
+      'caption': 'Milo',
+      'mediaUrls': <String>[],
+      'likeCount': 3,
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ExplorePage(
+          state: AppState(
+            data: {
+              'posts': [post],
+              'pets': <Map>[],
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'Mai');
+    await tester.pump();
+    expect(find.text('Tài khoản'), findsOneWidget);
+    await tester.tap(find.text('Mai Anh'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('1 bài viết'), findsWidgets);
+  });
   testWidgets('CARTO map opens a lost pet from its marker', (tester) async {
     var opened = false;
     await tester.pumpWidget(

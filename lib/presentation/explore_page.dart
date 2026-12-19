@@ -62,6 +62,17 @@ class _ExplorePageState extends State<ExplorePage> {
       return matchesSpecies &&
           (normalized.isEmpty || haystack.contains(normalized));
     }).toList();
+    final authorPosts = <String, List<Json>>{};
+    for (final post in widget.state.list('posts')) {
+      final author = post['author'] as Map?;
+      final name = author?['fullName']?.toString().trim() ?? '';
+      if (name.isEmpty || !name.toLowerCase().contains(normalized)) continue;
+      final key = author?['id']?.toString() ?? name.toLowerCase();
+      authorPosts.putIfAbsent(key, () => []).add(post);
+    }
+    final accounts = normalized.isEmpty
+        ? <List<Json>>[]
+        : authorPosts.values.take(5).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -123,6 +134,32 @@ class _ExplorePageState extends State<ExplorePage> {
                 ),
               ),
               const SizedBox(height: 22),
+              if (accounts.isNotEmpty) ...[
+                const Text(
+                  'Tài khoản',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 8),
+                for (final authored in accounts)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(
+                      radius: 22,
+                      child: ClipOval(
+                        child: _photo(authored.first['author']?['avatarUrl']),
+                      ),
+                    ),
+                    title: Text(
+                      authored.first['author']?['fullName']?.toString() ??
+                          'Bạn',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    subtitle: Text('${authored.length} bài viết'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _showAuthor(authored),
+                  ),
+                const SizedBox(height: 18),
+              ],
               Text(
                 normalized.isEmpty
                     ? 'Khám phá cộng đồng'
@@ -226,6 +263,70 @@ class _ExplorePageState extends State<ExplorePage> {
                     );
                   },
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showAuthor(List<Json> posts) {
+    final author = posts.first['author'] as Map? ?? const {};
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      constraints: const BoxConstraints(maxWidth: 680),
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * .78,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 34,
+                    child: ClipOval(child: _photo(author['avatarUrl'])),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          author['fullName']?.toString() ?? 'Bạn',
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        Text('${posts.length} bài viết'),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 22),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 3,
+                  crossAxisSpacing: 3,
+                ),
+                itemCount: posts.length,
+                itemBuilder: (_, index) => InkWell(
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    widget.onPostSelected?.call(posts[index]);
+                  },
+                  child: _photo(
+                    (posts[index]['mediaUrls'] as List? ?? []).firstOrNull,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
