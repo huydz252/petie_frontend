@@ -309,6 +309,21 @@ class ProfilePage extends StatelessWidget {
           height: size,
           fit: BoxFit.cover,
         )
+      : url is String &&
+            (url.startsWith('data:video/') ||
+                Uri.tryParse(url)?.path.toLowerCase().endsWith('.mp4') == true)
+      ? SizedBox(
+          width: size,
+          height: size,
+          child: const ColoredBox(
+            color: Color(0xFF282428),
+            child: Icon(
+              Icons.play_circle_fill_rounded,
+              color: Colors.white,
+              size: 38,
+            ),
+          ),
+        )
       : url == null || url.toString().isEmpty
       ? SizedBox(
           width: size,

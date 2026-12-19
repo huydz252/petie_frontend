@@ -13,6 +13,7 @@ abstract class PetRepository {
   Future<void> updatePost(String id, Json data);
   Future<void> deletePost(String id);
   Future<String> uploadImage(List<int> bytes, String extension);
+  Future<String> uploadVideo(List<int> bytes);
   Future<void> updateLocation(double latitude, double longitude);
   Future<void> resolve(String id);
   Future<List<Json>> messages(String roomId);

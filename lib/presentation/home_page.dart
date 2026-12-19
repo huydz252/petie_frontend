@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:video_player/video_player.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../domain/pet_repository.dart';
@@ -1045,7 +1046,11 @@ class _HomePageState extends State<HomePage> {
     ),
   );
   Widget _photo(dynamic url, double size) =>
-      url is String && url.startsWith('data:image/')
+      url is String &&
+          (url.startsWith('data:video/') ||
+              Uri.tryParse(url)?.path.toLowerCase().endsWith('.mp4') == true)
+      ? _PostVideo(key: ValueKey(url), url: url)
+      : url is String && url.startsWith('data:image/')
       ? Image.memory(
           base64Decode(url.split(',').last),
           width: size,
@@ -2114,6 +2119,8 @@ class _HomePageState extends State<HomePage> {
     final captionController = TextEditingController();
     final pickedImages = <XFile>[];
     final previewBytes = <Uint8List>[];
+    XFile? pickedVideo;
+    Uint8List? videoBytes;
     final formKey = GlobalKey<FormState>();
     var saving = false;
     var selectedPetId = selectedPet ?? pets.firstOrNull?['id']?.toString();
@@ -2134,12 +2141,42 @@ class _HomePageState extends State<HomePage> {
           accepted.map((image) => image.readAsBytes()),
         );
         updateDialog(() {
+          pickedVideo = null;
+          videoBytes = null;
           pickedImages.addAll(accepted);
           previewBytes.addAll(bytes);
           errorMessage = null;
         });
       } catch (error) {
         updateDialog(() => errorMessage = 'Không đọc được ảnh: $error');
+      }
+    }
+
+    Future<void> pickVideo(StateSetter updateDialog) async {
+      try {
+        final video = await ImagePicker().pickVideo(
+          source: ImageSource.gallery,
+          maxDuration: const Duration(seconds: 60),
+        );
+        if (video == null) return;
+        if (video.name.split('.').last.toLowerCase() != 'mp4') {
+          updateDialog(() => errorMessage = 'Chỉ hỗ trợ video MP4.');
+          return;
+        }
+        final bytes = await video.readAsBytes();
+        if (bytes.length > 12 * 1024 * 1024) {
+          updateDialog(() => errorMessage = 'Video MP4 cần nhỏ hơn 12 MB.');
+          return;
+        }
+        updateDialog(() {
+          pickedImages.clear();
+          previewBytes.clear();
+          pickedVideo = video;
+          videoBytes = bytes;
+          errorMessage = null;
+        });
+      } catch (error) {
+        updateDialog(() => errorMessage = 'Không đọc được video: $error');
       }
     }
 
@@ -2274,8 +2311,35 @@ class _HomePageState extends State<HomePage> {
                       ),
                       const SizedBox(height: 8),
                     ],
+                    if (pickedVideo != null) ...[
+                      ListTile(
+                        leading: const Icon(
+                          Icons.play_circle_fill_rounded,
+                          color: coral,
+                        ),
+                        title: Text(
+                          pickedVideo!.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: const Text('Video MP4 đã chọn'),
+                        trailing: IconButton(
+                          tooltip: 'Bỏ video',
+                          onPressed: saving
+                              ? null
+                              : () => updateDialog(() {
+                                  pickedVideo = null;
+                                  videoBytes = null;
+                                }),
+                          icon: const Icon(Icons.close_rounded),
+                        ),
+                      ),
+                    ],
                     OutlinedButton.icon(
-                      onPressed: saving || pickedImages.length >= 10
+                      onPressed:
+                          saving ||
+                              pickedVideo != null ||
+                              pickedImages.length >= 10
                           ? null
                           : () => pickImages(updateDialog),
                       icon: const Icon(Icons.add_photo_alternate_outlined),
@@ -2284,6 +2348,11 @@ class _HomePageState extends State<HomePage> {
                             ? 'Thêm ảnh'
                             : 'Thêm ảnh (${pickedImages.length}/10)',
                       ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: saving ? null : () => pickVideo(updateDialog),
+                      icon: const Icon(Icons.video_library_outlined),
+                      label: const Text('Thêm video MP4 (tối đa 12 MB)'),
                     ),
                     if (errorMessage != null) ...[
                       const SizedBox(height: 8),
@@ -2318,10 +2387,11 @@ class _HomePageState extends State<HomePage> {
                   ? null
                   : () async {
                       if (captionController.text.trim().isEmpty &&
-                          pickedImages.isEmpty) {
+                          pickedImages.isEmpty &&
+                          pickedVideo == null) {
                         updateDialog(
-                          () => errorMessage =
-                              'Thêm chú thích hoặc ít nhất một ảnh.',
+                          () =>
+                              errorMessage = 'Thêm chú thích, ảnh hoặc video.',
                         );
                         return;
                       }
@@ -2344,6 +2414,11 @@ class _HomePageState extends State<HomePage> {
                               previewBytes[i],
                               allowed.contains(extension) ? extension : 'jpeg',
                             ),
+                          );
+                        }
+                        if (videoBytes != null) {
+                          mediaUrls.add(
+                            await bloc.repository.uploadVideo(videoBytes!),
                           );
                         }
                         if (!mounted || !dialogContext.mounted) return;
@@ -3079,6 +3154,83 @@ class _LovePhotoState extends State<_LovePhoto> {
         ],
       ),
     ),
+  );
+}
+
+class _PostVideo extends StatefulWidget {
+  final String url;
+  const _PostVideo({super.key, required this.url});
+
+  @override
+  State<_PostVideo> createState() => _PostVideoState();
+}
+
+class _PostVideoState extends State<_PostVideo> {
+  late final VideoPlayerController controller;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    controller
+        .initialize()
+        .then((_) async {
+          await controller.setLooping(true);
+          if (mounted) setState(() {});
+        })
+        .catchError((Object failure) {
+          if (mounted) setState(() => error = 'Không phát được video');
+        });
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: Colors.black,
+    child: error != null
+        ? Center(
+            child: Text(error!, style: const TextStyle(color: Colors.white)),
+          )
+        : !controller.value.isInitialized
+        ? const Center(child: CircularProgressIndicator())
+        : Stack(
+            fit: StackFit.expand,
+            children: [
+              Center(
+                child: AspectRatio(
+                  aspectRatio: controller.value.aspectRatio,
+                  child: VideoPlayer(controller),
+                ),
+              ),
+              Center(
+                child: IconButton.filledTonal(
+                  tooltip: controller.value.isPlaying
+                      ? 'Tạm dừng video'
+                      : 'Phát video',
+                  iconSize: 38,
+                  onPressed: () async {
+                    if (controller.value.isPlaying) {
+                      await controller.pause();
+                    } else {
+                      await controller.play();
+                    }
+                    if (mounted) setState(() {});
+                  },
+                  icon: Icon(
+                    controller.value.isPlaying
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                  ),
+                ),
+              ),
+            ],
+          ),
   );
 }
 

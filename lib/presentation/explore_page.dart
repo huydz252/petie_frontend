@@ -235,6 +235,17 @@ class _ExplorePageState extends State<ExplorePage> {
 
   Widget _photo(dynamic url) => url is String && url.startsWith('data:image/')
       ? Image.memory(base64Decode(url.split(',').last), fit: BoxFit.cover)
+      : url is String &&
+            (url.startsWith('data:video/') ||
+                Uri.tryParse(url)?.path.toLowerCase().endsWith('.mp4') == true)
+      ? const ColoredBox(
+          color: Color(0xFF282428),
+          child: Icon(
+            Icons.play_circle_fill_rounded,
+            color: Colors.white,
+            size: 38,
+          ),
+        )
       : url == null || url.toString().isEmpty
       ? const ColoredBox(
           color: Color(0xFFFFE9DF),

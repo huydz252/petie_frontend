@@ -42,6 +42,8 @@ migrate_working_dir/
 !/screenshots/mobile-feed-after-web-nav.png
 !/screenshots/web-message-search.png
 !/screenshots/mobile-message-search.png
+!/screenshots/web-video-composer.png
+!/screenshots/mobile-video-composer.png
 
 # Symbolication related
 app.*.symbols
@@ -53,6 +55,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/.kotlin/
 
 # Widget Preview related
 .widget_preview/

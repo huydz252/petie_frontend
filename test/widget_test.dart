@@ -66,6 +66,20 @@ void main() {
     await savedRepo.toggleSaved('p1');
     expect(AppRepository(savedPrefs).isSaved('p1'), false);
   });
+  test('demo video attaches to a post and survives reload', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    final url = await repo.uploadVideo([0, 0, 0, 20, 102, 116, 121, 112]);
+    await repo.create('posts', {
+      'caption': 'Video của Milo',
+      'mediaUrls': [url],
+      'petIds': ['milo'],
+    });
+    final restored = await AppRepository(prefs).load();
+    expect(restored['posts'][0]['mediaUrls'][0], url);
+    expect(url, startsWith('data:video/mp4;base64,'));
+  });
   test('creating and resolving own SOS and posting with a pet', () async {
     SharedPreferences.setMockInitialValues({});
     final repo = AppRepository(await SharedPreferences.getInstance());
