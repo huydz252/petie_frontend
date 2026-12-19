@@ -2921,57 +2921,88 @@ class _ChatPageState extends State<ChatPage> {
             itemCount: messages.length,
             itemBuilder: (context, index) {
               final m = messages[index];
-              return Align(
-                alignment: m['senderId'] == widget.repository.userId
-                    ? Alignment.centerRight
-                    : Alignment.centerLeft,
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(16),
-                  constraints: const BoxConstraints(maxWidth: 300),
-                  decoration: BoxDecoration(
-                    gradient: m['senderId'] == widget.repository.userId
-                        ? const LinearGradient(colors: [coral, instaOrange])
-                        : null,
-                    color: m['senderId'] == widget.repository.userId
-                        ? null
-                        : Theme.of(context).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (m['mediaUrl'] != null) ...[
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(13),
-                          child: _chatPhoto(m['mediaUrl']),
-                        ),
-                        if ((m['content'] ?? '').toString().isNotEmpty)
-                          const SizedBox(height: 8),
-                      ],
-                      if ((m['content'] ?? '').toString().isNotEmpty)
-                        Text(
-                          m['content'],
-                          style: TextStyle(
-                            color: m['senderId'] == widget.repository.userId
-                                ? Colors.white
-                                : Theme.of(context).colorScheme.onSurface,
-                          ),
-                        ),
-                      const SizedBox(height: 5),
-                      Text(
-                        _messageTime(m['createdAt']),
+              final day = DateTime.tryParse(m['createdAt']?.toString() ?? '')
+                  ?.toLocal();
+              final previousDay = index == 0
+                  ? null
+                  : DateTime.tryParse(
+                      messages[index - 1]['createdAt']?.toString() ?? '',
+                    )?.toLocal();
+              final showDay =
+                  day != null &&
+                  (previousDay == null ||
+                      day.year != previousDay.year ||
+                      day.month != previousDay.month ||
+                      day.day != previousDay.day);
+              return Column(
+                children: [
+                  if (showDay)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      child: Text(
+                        _messageDay(day),
                         style: TextStyle(
-                          color: m['senderId'] == widget.repository.userId
-                              ? Colors.white.withValues(alpha: .75)
-                              : const Color(0xFF777777),
-                          fontSize: 10,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    ],
+                    ),
+                  Align(
+                    alignment: m['senderId'] == widget.repository.userId
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(16),
+                      constraints: const BoxConstraints(maxWidth: 300),
+                      decoration: BoxDecoration(
+                        gradient: m['senderId'] == widget.repository.userId
+                            ? const LinearGradient(colors: [coral, instaOrange])
+                            : null,
+                        color: m['senderId'] == widget.repository.userId
+                            ? null
+                            : Theme.of(context)
+                                  .colorScheme
+                                  .surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (m['mediaUrl'] != null) ...[
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(13),
+                              child: _chatPhoto(m['mediaUrl']),
+                            ),
+                            if ((m['content'] ?? '').toString().isNotEmpty)
+                              const SizedBox(height: 8),
+                          ],
+                          if ((m['content'] ?? '').toString().isNotEmpty)
+                            Text(
+                              m['content'],
+                              style: TextStyle(
+                                color: m['senderId'] == widget.repository.userId
+                                    ? Colors.white
+                                    : Theme.of(context).colorScheme.onSurface,
+                              ),
+                            ),
+                          const SizedBox(height: 5),
+                          Text(
+                            _messageTime(m['createdAt']),
+                            style: TextStyle(
+                              color: m['senderId'] == widget.repository.userId
+                                  ? Colors.white.withValues(alpha: .75)
+                                  : const Color(0xFF777777),
+                              fontSize: 10,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
               );
             },
           ),
@@ -3100,6 +3131,16 @@ class _ChatPageState extends State<ChatPage> {
     if (time == null) return 'Vừa xong';
     final local = time.toLocal();
     return '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  }
+
+  String _messageDay(DateTime date) {
+    final now = DateTime.now();
+    if (date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day) {
+      return 'Hôm nay';
+    }
+    return '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
   }
 
   Widget _chatPhoto(dynamic url, {double size = 220}) =>

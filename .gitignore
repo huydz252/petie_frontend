@@ -44,6 +44,8 @@ migrate_working_dir/
 !/screenshots/mobile-message-search.png
 !/screenshots/web-video-composer.png
 !/screenshots/mobile-video-composer.png
+!/screenshots/web-message-day-groups.png
+!/screenshots/mobile-message-day-groups.png
 
 # Symbolication related
 app.*.symbols
