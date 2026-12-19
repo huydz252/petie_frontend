@@ -107,6 +107,14 @@ void main() {
       'content': 'Đáng yêu',
     });
     expect((await repo.load())['posts'][0]['commentCount'], 1);
+    final postId = data['posts'][0]['id'].toString();
+    final commentId = (await repo.load())['posts'][0]['comments'][0]['id']
+        .toString();
+    expect((await repo.toggleCommentLike(postId, commentId))['liked'], true);
+    final restored = await AppRepository(await SharedPreferences.getInstance())
+        .load();
+    expect(restored['posts'][0]['comments'][0]['likeCount'], 1);
+    expect((await repo.toggleCommentLike(postId, commentId))['liked'], false);
   });
   testWidgets('main navigation opens health and SOS', (tester) async {
     tester.view.physicalSize = const Size(390, 844);

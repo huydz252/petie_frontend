@@ -48,6 +48,8 @@ migrate_working_dir/
 !/screenshots/mobile-message-day-groups.png
 !/screenshots/web-explore-sidebar.png
 !/screenshots/mobile-explore-navigation.png
+!/screenshots/web-comment-likes.png
+!/screenshots/mobile-comment-likes.png
 
 # Symbolication related
 app.*.symbols

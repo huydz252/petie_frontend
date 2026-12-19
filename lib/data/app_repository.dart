@@ -278,6 +278,40 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<Json> addComment(String postId, String content) async {
+    if (!demo) {
+      final response = await api.dio.post(
+        '/posts/$postId/comments',
+        data: {'content': content},
+      );
+      return Json.from(response.data as Map);
+    }
+    await create('posts/$postId/comments', {'content': content});
+    final post = (local['posts'] as List).firstWhere((p) => p['id'] == postId);
+    return Json.from((post['comments'] as List).last as Map);
+  }
+
+  @override
+  Future<Json> toggleCommentLike(String postId, String commentId) async {
+    if (!demo) {
+      final response = await api.dio.post(
+        '/posts/$postId/comments/$commentId/like',
+      );
+      return Json.from(response.data as Map);
+    }
+    final post = (local['posts'] as List).firstWhere((p) => p['id'] == postId);
+    final comment = (post['comments'] as List).firstWhere(
+      (item) => item['id'] == commentId,
+    );
+    final liked = comment['likedByMe'] != true;
+    comment['likedByMe'] = liked;
+    comment['likeCount'] =
+        (comment['likeCount'] as num? ?? 0).toInt() + (liked ? 1 : -1);
+    await _save();
+    return {'liked': liked, 'likeCount': comment['likeCount']};
+  }
+
+  @override
   Future<void> resolve(String id) async {
     if (!demo) {
       await api.dio.patch('/sos/$id/resolve', data: {'status': 'FOUND'});

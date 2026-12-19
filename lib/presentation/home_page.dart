@@ -1734,6 +1734,7 @@ class _HomePageState extends State<HomePage> {
     final commentsScrollController = ScrollController();
     final isWide = MediaQuery.sizeOf(context).width >= 760;
     var isSendingComment = false;
+    final pendingLikes = <String>{};
 
     String commentAge(dynamic value) {
       final createdAt = DateTime.tryParse(value?.toString() ?? '');
@@ -1753,14 +1754,16 @@ class _HomePageState extends State<HomePage> {
       if (content.isEmpty || isSendingComment) return;
       setPanelState(() => isSendingComment = true);
       try {
-        await bloc.repository.create('posts/${post['id']}/comments', {
-          'content': content,
-        });
+        final added = await bloc.repository.addComment(
+          post['id'].toString(),
+          content,
+        );
         bloc.add(LoadApp());
         if (!overlayContext.mounted) return;
         comments.add({
-          'content': content,
-          'createdAt': DateTime.now().toIso8601String(),
+          ...added,
+          'likedByMe': false,
+          'likeCount': 0,
           'user': {'fullName': 'Bạn'},
         });
         controller.clear();
@@ -1785,6 +1788,39 @@ class _HomePageState extends State<HomePage> {
             ),
           );
         }
+      }
+    }
+
+    Future<void> toggleCommentLike(
+      Json item,
+      BuildContext overlayContext,
+      StateSetter setPanelState,
+    ) async {
+      final id = item['id']?.toString();
+      if (id == null || !pendingLikes.add(id)) return;
+      setPanelState(() {});
+      try {
+        final result = await bloc.repository.toggleCommentLike(
+          post['id'].toString(),
+          id,
+        );
+        if (!overlayContext.mounted) return;
+        setPanelState(() {
+          item['likedByMe'] = result['liked'] == true;
+          item['likeCount'] = result['likeCount'];
+        });
+        bloc.add(LoadApp());
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Không thể thích bình luận. Hãy thử lại.'),
+            ),
+          );
+        }
+      } finally {
+        pendingLikes.remove(id);
+        if (overlayContext.mounted) setPanelState(() {});
       }
     }
 
@@ -1928,21 +1964,42 @@ class _HomePageState extends State<HomePage> {
                                   ],
                                 ),
                               ),
-                              IconButton(
-                                onPressed: () => setPanelState(() {
-                                  item['likedByMe'] = item['likedByMe'] != true;
-                                }),
-                                icon: Icon(
-                                  item['likedByMe'] == true
-                                      ? Icons.favorite
-                                      : Icons.favorite_border,
-                                  size: 17,
-                                  color: item['likedByMe'] == true
-                                      ? coral
-                                      : Theme.of(context).hintColor,
-                                ),
-                                visualDensity: VisualDensity.compact,
-                                tooltip: 'Thích bình luận',
+                              Column(
+                                children: [
+                                  IconButton(
+                                    onPressed:
+                                        pendingLikes.contains(
+                                          item['id']?.toString(),
+                                        )
+                                        ? null
+                                        : () => toggleCommentLike(
+                                            item,
+                                            overlayContext,
+                                            setPanelState,
+                                          ),
+                                    icon: Icon(
+                                      item['likedByMe'] == true
+                                          ? Icons.favorite
+                                          : Icons.favorite_border,
+                                      size: 17,
+                                      color: item['likedByMe'] == true
+                                          ? coral
+                                          : Theme.of(context).hintColor,
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: item['likedByMe'] == true
+                                        ? 'Bỏ thích bình luận'
+                                        : 'Thích bình luận',
+                                  ),
+                                  if ((item['likeCount'] as num? ?? 0) > 0)
+                                    Text(
+                                      '${item['likeCount']}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Theme.of(context).hintColor,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ],
                           ),
