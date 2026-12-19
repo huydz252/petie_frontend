@@ -1,0 +1,23 @@
+typedef Json = Map<String, dynamic>;
+
+abstract class PetRepository {
+  Future<Json> load();
+  Future<void> authenticate(String email, String password, String? name);
+  Future<void> logout();
+  Future<void> create(String resource, Json data);
+  Future<void> like(String id);
+  bool isSaved(String id);
+  Future<void> toggleSaved(String id);
+  Future<void> updatePet(String id, Json data);
+  Future<void> updateProfile(Json data);
+  Future<void> updatePost(String id, Json data);
+  Future<void> deletePost(String id);
+  Future<String> uploadImage(List<int> bytes, String extension);
+  Future<void> updateLocation(double latitude, double longitude);
+  Future<void> resolve(String id);
+  Future<List<Json>> messages(String roomId);
+  Future<void> sendMessage(String roomId, String content, {String? mediaUrl});
+  Stream<Json> get events;
+  bool get demo;
+  String? get userId;
+}

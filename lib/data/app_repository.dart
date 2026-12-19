@@ -1,0 +1,408 @@
+import '../core/notifications_web.dart'
+    if (dart.library.io) '../core/notifications.dart';
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:socket_io_client/socket_io_client.dart' as io;
+
+import '../core/api_client.dart';
+import '../domain/pet_repository.dart';
+
+class AppRepository implements PetRepository {
+  final SharedPreferences prefs;
+  final ApiClient api;
+  final _events = StreamController<Json>.broadcast();
+  io.Socket? socket;
+  @override
+  final bool demo;
+  late Json local;
+  AppRepository(this.prefs, {this.demo = true}) : api = ApiClient(prefs) {
+    local =
+        jsonDecode(prefs.getString('demoData') ?? jsonEncode(_seed)) as Json;
+    local.putIfAbsent(
+      'profile',
+      () => {'fullName': 'Mai Anh', 'avatarUrl': ''},
+    );
+    if (!demo && prefs.getString('token') != null) _connect();
+  }
+  @override
+  String? get userId => demo ? 'me' : prefs.getString('userId');
+  @override
+  Stream<Json> get events => _events.stream;
+  void _connect() {
+    socket?.dispose();
+    socket = io.io(
+      api.dio.options.baseUrl.replaceFirst('/api/v1', ''),
+      io.OptionBuilder()
+          .setTransports(['websocket'])
+          .setAuth({'token': prefs.getString('token')})
+          .disableAutoConnect()
+          .build(),
+    );
+    socket!.on('sos_broadcast', (data) => _events.add({'type': 'sos'}));
+    socket!.on(
+      'new_message',
+      (data) => _events.add({'type': 'message', 'data': data}),
+    );
+    socket!.connect();
+    Notifications.enablePush(api).catchError((Object e) {
+      _events.add({'type': 'notification_error'});
+    });
+  }
+
+  Future<void> _save() => prefs.setString('demoData', jsonEncode(local));
+  String get _savedKey => 'savedPosts:${demo ? 'demo' : userId}';
+
+  @override
+  bool isSaved(String id) =>
+      (prefs.getStringList(_savedKey) ?? []).contains(id);
+
+  @override
+  Future<void> toggleSaved(String id) async {
+    final ids = (prefs.getStringList(_savedKey) ?? []).toSet();
+    if (!ids.remove(id)) ids.add(id);
+    if (!await prefs.setStringList(_savedKey, ids.toList())) {
+      throw Exception('Không lưu được bài viết trên thiết bị.');
+    }
+  }
+
+  @override
+  Future<Json> load() async {
+    if (demo) {
+      return jsonDecode(jsonEncode(local)) as Json;
+    }
+    if (userId == null) {
+      return {'pets': [], 'posts': [], 'sos': [], 'medical': [], 'rooms': []};
+    }
+    final result = await Future.wait([
+      api.dio.get('/pets'),
+      api.dio.get('/posts?limit=50'),
+      api.dio.get(
+        '/sos/nearby',
+        queryParameters: {
+          'lat': prefs.getDouble('latitude') ?? 10.7769,
+          'lng': prefs.getDouble('longitude') ?? 106.7009,
+          'radius': 5,
+        },
+      ),
+      api.dio.get('/medical'),
+      api.dio.get('/chat/rooms'),
+      api.dio.get('/users/me'),
+    ]);
+    for (final log in List<Json>.from(result[3].data)) {
+      await Notifications.remind(log);
+    }
+    return {
+      'centerLat': prefs.getDouble('latitude') ?? 10.7769,
+      'centerLng': prefs.getDouble('longitude') ?? 106.7009,
+      'pets': result[0].data,
+      'posts': result[1].data['items'],
+      'sos': result[2].data,
+      'medical': result[3].data,
+      'rooms': result[4].data,
+      'profile': result[5].data,
+    };
+  }
+
+  @override
+  Future<void> authenticate(String email, String password, String? name) async {
+    final response = await api.dio.post(
+      '/auth/${name == null ? 'login' : 'register'}',
+      data: {'email': email, 'password': password, 'fullName': ?name},
+    );
+    await prefs.setString('token', response.data['accessToken']);
+    await prefs.setString('refreshToken', response.data['refreshToken']);
+    await prefs.setString('userId', response.data['user']['id']);
+    _connect();
+  }
+
+  @override
+  Future<void> logout() async {
+    socket?.dispose();
+    await prefs.remove('token');
+    await prefs.remove('userId');
+    await prefs.remove('refreshToken');
+  }
+
+  @override
+  Future<void> create(String resource, Json data) async {
+    if (!demo) {
+      await api.dio.post('/$resource', data: data);
+      return;
+    }
+    final item = <String, dynamic>{
+      ...data,
+      'id': DateTime.now().microsecondsSinceEpoch.toString(),
+      'createdAt': DateTime.now().toIso8601String(),
+    };
+    if (resource.contains('/medical')) await Notifications.remind(item);
+    String key = resource;
+    if (resource.contains('/medical')) {
+      key = 'medical';
+      item['petId'] = resource.split('/')[1];
+    }
+    if (resource.contains('/comments')) {
+      final post = (local['posts'] as List).firstWhere(
+        (p) => p['id'] == resource.split('/')[1],
+      );
+      (post['comments'] as List).add({
+        ...item,
+        'user': {'fullName': 'Bạn'},
+      });
+      post['commentCount'] = (post['comments'] as List).length;
+      await _save();
+      return;
+    }
+    if (key == 'posts') {
+      item.addAll({
+        'author': {'fullName': 'Bạn'},
+        'likeCount': 0,
+        'commentCount': 0,
+        'comments': [],
+        'liked': false,
+      });
+    }
+    if (key == 'sos') {
+      item['status'] = 'MISSING';
+      item['authorId'] = 'me';
+      (local['pets'] as List).firstWhere(
+        (p) => p['id'] == data['petId'],
+      )['isMissing'] = true;
+      item['pet'] = (local['pets'] as List).firstWhere(
+        (p) => p['id'] == data['petId'],
+      );
+    }
+    if (key == 'posts') {
+      item['taggedPets'] = (data['petIds'] as List? ?? [])
+          .map(
+            (id) => {
+              'pet': (local['pets'] as List).firstWhere((p) => p['id'] == id),
+            },
+          )
+          .toList();
+    }
+    (local[key] as List).insert(0, item);
+    await _save();
+  }
+
+  @override
+  Future<void> updatePet(String id, Json data) async {
+    if (!demo) {
+      await api.dio.put('/pets/$id', data: data);
+      return;
+    }
+    (local['pets'] as List).firstWhere((p) => p['id'] == id).addAll(data);
+    await _save();
+  }
+
+  @override
+  Future<void> updateProfile(Json data) async {
+    if (!demo) {
+      await api.dio.patch('/users/me', data: data);
+      return;
+    }
+    (local['profile'] as Json).addAll(data);
+    await _save();
+  }
+
+  @override
+  Future<void> updatePost(String id, Json data) async {
+    if (!demo) {
+      await api.dio.patch('/posts/$id', data: data);
+      return;
+    }
+    (local['posts'] as List)
+        .firstWhere((post) => post['id'] == id)
+        .addAll(data);
+    await _save();
+  }
+
+  @override
+  Future<void> deletePost(String id) async {
+    if (!demo) {
+      await api.dio.delete('/posts/$id');
+      return;
+    }
+    (local['posts'] as List).removeWhere((post) => post['id'] == id);
+    await _save();
+  }
+
+  @override
+  Future<String> uploadImage(List<int> bytes, String extension) async {
+    if (bytes.length > 4 * 1024 * 1024) throw Exception('Ảnh cần nhỏ hơn 4 MB');
+    if (demo) return 'data:image/$extension;base64,${base64Encode(bytes)}';
+    final result = await api.dio.post(
+      '/media',
+      data: {'content': base64Encode(bytes), 'extension': extension},
+    );
+    return result.data['url'] as String;
+  }
+
+  @override
+  Future<void> updateLocation(double latitude, double longitude) async {
+    await prefs.setDouble('latitude', latitude);
+    await prefs.setDouble('longitude', longitude);
+    if (!demo) {
+      await api.dio.put(
+        '/users/location',
+        data: {'latitude': latitude, 'longitude': longitude},
+      );
+    }
+  }
+
+  @override
+  Future<void> like(String id) async {
+    if (!demo) {
+      await api.dio.post('/posts/$id/like');
+      return;
+    }
+    final p = (local['posts'] as List).firstWhere((p) => p['id'] == id);
+    p['liked'] = !(p['liked'] == true);
+    p['likeCount'] += p['liked'] == true ? 1 : -1;
+    await _save();
+  }
+
+  @override
+  Future<void> resolve(String id) async {
+    if (!demo) {
+      await api.dio.patch('/sos/$id/resolve', data: {'status': 'FOUND'});
+      return;
+    }
+    (local['sos'] as List).firstWhere((s) => s['id'] == id)['status'] = 'FOUND';
+    await _save();
+  }
+
+  @override
+  Future<List<Json>> messages(String roomId) async {
+    if (!demo) {
+      socket?.emit('join_room', roomId);
+      return List<Json>.from(
+        (await api.dio.get('/chat/rooms/$roomId/messages')).data,
+      );
+    }
+    return List<Json>.from(local['messages'][roomId] ?? []);
+  }
+
+  @override
+  Future<void> sendMessage(
+    String roomId,
+    String content, {
+    String? mediaUrl,
+  }) async {
+    if (!demo) {
+      final data = <String, String>{'content': content};
+      if (mediaUrl != null) data['mediaUrl'] = mediaUrl;
+      await api.dio.post('/chat/rooms/$roomId/messages', data: data);
+      return;
+    }
+    local['messages'].putIfAbsent(roomId, () => []);
+    final message = <String, dynamic>{
+      'content': content,
+      'senderId': 'me',
+      'createdAt': DateTime.now().toIso8601String(),
+    };
+    if (mediaUrl != null) message['mediaUrl'] = mediaUrl;
+    (local['messages'][roomId] as List).add(message);
+    await _save();
+    _events.add({'type': 'message'});
+  }
+}
+
+final Json _seed = {
+  'pets': [
+    {
+      'id': 'milo',
+      'name': 'Milo',
+      'species': 'DOG',
+      'breed': 'Golden Retriever',
+      'gender': 'MALE',
+      'weightKg': 12.5,
+      'bio': 'Thích đi dạo và những cái ôm 🐾',
+      'avatarUrl':
+          'https://images.unsplash.com/photo-1552053831-71594a27632d?w=800',
+    },
+    {
+      'id': 'luna',
+      'name': 'Luna',
+      'species': 'CAT',
+      'breed': 'Mèo Anh lông ngắn',
+      'gender': 'FEMALE',
+      'weightKg': 3.8,
+      'bio': 'Ngủ một chút, đáng yêu cả ngày.',
+      'avatarUrl':
+          'https://images.unsplash.com/photo-1573865526739-10659fec78a5?w=800',
+    },
+  ],
+  'posts': [
+    {
+      'id': 'p1',
+      'author': {'fullName': 'Mai Anh & Milo'},
+      'caption': 'Một chiếc nắng và một chiếc cún hạnh phúc ☀️\nCuối tuần của mọi người thế nào?',
+      'mediaUrls': [
+        'https://images.unsplash.com/photo-1552053831-71594a27632d?w=1000',
+      ],
+      'likeCount': 128,
+      'commentCount': 0,
+      'comments': [],
+      'liked': false,
+      'species': 'DOG',
+    },
+    {
+      'id': 'p2',
+      'author': {'fullName': 'Nhà của Luna'},
+      'caption': 'Trưởng phòng giám sát giấc ngủ đã vào ca 💤',
+      'mediaUrls': [
+        'https://images.unsplash.com/photo-1573865526739-10659fec78a5?w=1000',
+      ],
+      'likeCount': 86,
+      'commentCount': 0,
+      'comments': [],
+      'liked': false,
+      'species': 'CAT',
+    },
+  ],
+  'sos': [
+    {
+      'id': 's1',
+      'authorId': 'neighbor',
+      'petId': 'bong',
+      'pet': {'name': 'Bông', 'breed': 'Mèo tam thể', 'species': 'CAT'},
+      'lastSeenAddress': 'Công viên Lê Văn Tám, Quận 1',
+      'lostLatitude': 10.787,
+      'lostLongitude': 106.695,
+      'status': 'MISSING',
+      'rewardAmount': 500000,
+      'contactPhone': '',
+      'reportedAt': '2026-10-20T07:00:00Z',
+    },
+  ],
+  'medical': [
+    {
+      'id': 'v1',
+      'petId': 'milo',
+      'logType': 'VACCINATION',
+      'title': 'Vaccine tổng hợp 7 bệnh',
+      'clinicName': 'PetCare Sài Gòn',
+      'performedAt': '2026-09-10',
+      'nextDueDate': '2026-11-10',
+      'notes': 'Sức khỏe tốt sau tiêm.',
+    },
+  ],
+  'rooms': [
+    {
+      'id': 'r1',
+      'name': 'Cộng đồng cứu hộ',
+      'lastMessage': 'Cùng giúp các bé về nhà nhé!',
+    },
+  ],
+  'messages': {
+    'r1': [
+      {
+        'content': 'Chào bạn! Bạn có thông tin về bé Bông không?',
+        'senderId': 'neighbor',
+      },
+    ],
+  },
+};

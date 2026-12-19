@@ -1,0 +1,124 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:petie/main.dart';
+import 'package:petie/data/app_repository.dart';
+import 'package:petie/presentation/widgets/sos_map.dart';
+import 'package:latlong2/latlong.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('CARTO map opens a lost pet from its marker', (tester) async {
+    var opened = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: 280,
+            child: SosMap(
+              center: const LatLng(10.7769, 106.7009),
+              markers: [
+                SosMapMarker(
+                  id: 'lost-pet',
+                  label: 'Milo đang thất lạc',
+                  point: const LatLng(10.7769, 106.7009),
+                  onTap: () => opened = true,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
+    expect(find.text('© CARTO'), findsOneWidget);
+    await tester.tap(find.byTooltip('Milo đang thất lạc'));
+    expect(opened, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+  test('demo mutations survive repository recreation', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    await repo.like('p1');
+    await repo.create('pets', {
+      'name': 'Test',
+      'species': 'CAT',
+      'breed': 'Test',
+      'gender': 'FEMALE',
+    });
+    await repo.sendMessage('r1', 'Xin chào');
+    final restored = AppRepository(prefs);
+    final data = await restored.load();
+    expect(data['posts'][0]['liked'], true);
+    expect(data['posts'][0]['likeCount'], 129);
+    expect(data['pets'][0]['name'], 'Test');
+    expect((await restored.messages('r1')).last['content'], 'Xin chào');
+  });
+  test('saved posts persist and are isolated from production', () async {
+    SharedPreferences.setMockInitialValues({});
+    final savedPrefs = await SharedPreferences.getInstance();
+    final savedRepo = AppRepository(savedPrefs);
+    await savedRepo.toggleSaved('p1');
+    expect(AppRepository(savedPrefs).isSaved('p1'), true);
+    expect(AppRepository(savedPrefs, demo: false).isSaved('p1'), false);
+    await savedRepo.toggleSaved('p1');
+    expect(AppRepository(savedPrefs).isSaved('p1'), false);
+  });
+  test('creating and resolving own SOS and posting with a pet', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = AppRepository(await SharedPreferences.getInstance());
+    await repo.create('sos', {
+      'petId': 'milo',
+      'lostLatitude': 10.77,
+      'lostLongitude': 106.7,
+      'lastSeenAddress': 'Công viên',
+      'contactPhone': '0901234567',
+      'rewardAmount': 0,
+    });
+    var data = await repo.load();
+    final own = data['sos'][0];
+    expect(own['authorId'], 'me');
+    await repo.resolve(own['id']);
+    await repo.create('posts', {
+      'caption': 'Xin chào',
+      'mediaUrls': <String>[],
+      'petIds': ['milo'],
+    });
+    data = await repo.load();
+    expect(data['sos'][0]['status'], 'FOUND');
+    expect(data['posts'][0]['taggedPets'][0]['pet']['name'], 'Milo');
+    await repo.create('posts/${data['posts'][0]['id']}/comments', {
+      'content': 'Đáng yêu',
+    });
+    expect((await repo.load())['posts'][0]['commentCount'], 1);
+  });
+  testWidgets('main navigation opens health and SOS', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(PetieApp(prefs: prefs, demoMode: true));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('petie'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.favorite_outline),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Hộ chiếu sức khỏe'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.radar),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Cùng đưa bé về nhà'), findsOneWidget);
+  });
+}
