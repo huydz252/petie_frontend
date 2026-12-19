@@ -121,4 +121,33 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Cùng đưa bé về nhà'), findsOneWidget);
   });
+  testWidgets('message search filters and clears conversations', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(PetieApp(prefs: prefs, demoMode: true));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.chat_bubble_outline),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Cộng đồng cứu hộ'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tìm cuộc trò chuyện'),
+      'không có',
+    );
+    await tester.pump();
+    expect(find.text('Không tìm thấy hội thoại phù hợp.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Xóa tìm kiếm'));
+    await tester.pump();
+    expect(find.text('Cộng đồng cứu hộ'), findsOneWidget);
+  });
 }

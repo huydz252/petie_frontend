@@ -40,6 +40,8 @@ migrate_working_dir/
 !/screenshots/web-feed-sidebar.png
 !/screenshots/web-messages-sidebar.png
 !/screenshots/mobile-feed-after-web-nav.png
+!/screenshots/web-message-search.png
+!/screenshots/mobile-message-search.png
 
 # Symbolication related
 app.*.symbols

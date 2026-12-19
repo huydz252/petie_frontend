@@ -34,10 +34,18 @@ class _HomePageState extends State<HomePage> {
   int tab = 0;
   bool sidebarExpanded = true;
   Json? selectedRoom;
+  final roomSearchController = TextEditingController();
+  String roomQuery = '';
   String species = 'ALL';
   String? selectedPet;
   final Set<String> viewedStories = {};
   AppBloc get bloc => context.read<AppBloc>();
+  @override
+  void dispose() {
+    roomSearchController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) => BlocConsumer<AppBloc, AppState>(
     listener: (context, state) {
@@ -1420,11 +1428,18 @@ class _HomePageState extends State<HomePage> {
     ),
   );
   Widget _rooms(AppState s) {
+    final query = roomQuery.trim().toLowerCase();
+    final rooms = s.list('rooms').where((room) {
+      if (query.isEmpty) return true;
+      return '${room['name'] ?? ''} ${room['lastMessage'] ?? ''}'
+          .toLowerCase()
+          .contains(query);
+    }).toList();
     if (kIsWeb && MediaQuery.sizeOf(context).width >= 900) {
-      final rooms = s.list('rooms');
       final active = selectedRoom == null
-          ? rooms.firstOrNull
-          : rooms
+          ? s.list('rooms').firstOrNull
+          : s
+                .list('rooms')
                 .where((room) => room['id'] == selectedRoom!['id'])
                 .firstOrNull;
       return Row(
@@ -1441,36 +1456,42 @@ class _HomePageState extends State<HomePage> {
                     style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  child: _roomSearchField(),
+                ),
                 const Divider(height: 1),
                 Expanded(
-                  child: ListView.builder(
-                    itemCount: rooms.length,
-                    itemBuilder: (context, index) {
-                      final room = rooms[index];
-                      return ListTile(
-                        selected: active?['id'] == room['id'],
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 7,
+                  child: rooms.isEmpty
+                      ? const Center(child: Text('Không tìm thấy hội thoại'))
+                      : ListView.builder(
+                          itemCount: rooms.length,
+                          itemBuilder: (context, index) {
+                            final room = rooms[index];
+                            return ListTile(
+                              selected: active?['id'] == room['id'],
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 7,
+                              ),
+                              leading: const CircleAvatar(
+                                backgroundColor: coral,
+                                child: Icon(Icons.pets, color: Colors.white),
+                              ),
+                              title: Text(
+                                room['name'] ?? 'Người bạn Petie',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                room['lastMessage'] ?? 'Bắt đầu trò chuyện',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              onTap: () => setState(() => selectedRoom = room),
+                            );
+                          },
                         ),
-                        leading: const CircleAvatar(
-                          backgroundColor: coral,
-                          child: Icon(Icons.pets, color: Colors.white),
-                        ),
-                        title: Text(
-                          room['name'] ?? 'Người bạn Petie',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          room['lastMessage'] ?? 'Bắt đầu trò chuyện',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onTap: () => setState(() => selectedRoom = room),
-                      );
-                    },
-                  ),
                 ),
               ],
             ),
@@ -1499,35 +1520,55 @@ class _HomePageState extends State<HomePage> {
           Icons.chat_bubble_rounded,
         ),
         const SizedBox(height: 20),
-        ...s
-            .list('rooms')
-            .map(
-              (r) => Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                child: ListTile(
-                  leading: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(colors: [instaPurple, coral]),
-                    ),
-                    child: const Icon(
-                      Icons.forum_outlined,
-                      color: Colors.white,
-                    ),
-                  ),
-                  title: Text(r['name'] ?? 'Người bạn Petie'),
-                  subtitle: Text(r['lastMessage'] ?? 'Bắt đầu trò chuyện'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _chat(r),
+        _roomSearchField(),
+        const SizedBox(height: 12),
+        ...rooms.map(
+          (r) => Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(colors: [instaPurple, coral]),
                 ),
+                child: const Icon(Icons.forum_outlined, color: Colors.white),
               ),
+              title: Text(r['name'] ?? 'Người bạn Petie'),
+              subtitle: Text(r['lastMessage'] ?? 'Bắt đầu trò chuyện'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _chat(r),
             ),
-        if (s.list('rooms').isEmpty)
-          _empty('Mở một báo cáo SOS để liên hệ chủ thú cưng.'),
+          ),
+        ),
+        if (rooms.isEmpty)
+          _empty(
+            query.isEmpty
+                ? 'Mở một báo cáo SOS để liên hệ chủ thú cưng.'
+                : 'Không tìm thấy hội thoại phù hợp.',
+          ),
       ],
     );
   }
+
+  Widget _roomSearchField() => TextField(
+    controller: roomSearchController,
+    onChanged: (value) => setState(() => roomQuery = value),
+    decoration: InputDecoration(
+      hintText: 'Tìm cuộc trò chuyện',
+      prefixIcon: const Icon(Icons.search_rounded),
+      suffixIcon: roomQuery.isEmpty
+          ? null
+          : IconButton(
+              tooltip: 'Xóa tìm kiếm',
+              icon: const Icon(Icons.close_rounded),
+              onPressed: () {
+                roomSearchController.clear();
+                setState(() => roomQuery = '');
+              },
+            ),
+    ),
+  );
 
   void _chat(Json room) => Navigator.push(
     context,
