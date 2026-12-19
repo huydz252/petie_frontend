@@ -1122,27 +1122,18 @@ class _HomePageState extends State<HomePage> {
                 Navigator.pop(sheetContext);
                 _form(
                   'Chỉnh sửa khoảnh khắc',
-                  {
-                    'caption': 'Hôm nay bé có gì vui?',
-                    'mediaUrl': 'Đường dẫn ảnh (https://)',
-                  },
+                  {'caption': 'Hôm nay bé có gì vui?'},
                   (value) => bloc.add(
                     Mutate(
                       (repository) => repository.updatePost(post['id'], {
-                        'caption': value['caption'],
-                        'mediaUrls': (value['mediaUrl'] ?? '').isEmpty
-                            ? <String>[]
-                            : [value['mediaUrl']],
+                        'caption': value['caption'] ?? '',
                       }),
                     ),
                   ),
-                  initial: {
-                    'caption': post['caption'] ?? '',
-                    'mediaUrl': (post['mediaUrls'] as List? ?? []).isEmpty
-                        ? ''
-                        : post['mediaUrls'][0],
-                  },
-                  optional: {'mediaUrl'},
+                  initial: {'caption': post['caption'] ?? ''},
+                  optional: (post['mediaUrls'] as List? ?? []).isEmpty
+                      ? const {}
+                      : const {'caption'},
                 );
               },
             ),

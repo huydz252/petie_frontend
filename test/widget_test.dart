@@ -113,6 +113,28 @@ void main() {
     expect(restored['posts'][0]['mediaUrls'][0], url);
     expect(url, startsWith('data:video/mp4;base64,'));
   });
+  test('editing a caption keeps every image in the post', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    await repo.create('posts', {
+      'caption': 'Trước khi sửa',
+      'mediaUrls': [
+        'https://example.com/one.jpg',
+        'https://example.com/two.jpg',
+      ],
+      'petIds': <String>[],
+    });
+    final created = await repo.load();
+    final postId = created['posts'][0]['id'].toString();
+    await repo.updatePost(postId, {'caption': 'Sau khi sửa'});
+    final restored = await AppRepository(prefs).load();
+    expect(restored['posts'][0]['caption'], 'Sau khi sửa');
+    expect(restored['posts'][0]['mediaUrls'], [
+      'https://example.com/one.jpg',
+      'https://example.com/two.jpg',
+    ]);
+  });
   test('creating and resolving own SOS and posting with a pet', () async {
     SharedPreferences.setMockInitialValues({});
     final repo = AppRepository(await SharedPreferences.getInstance());

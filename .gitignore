@@ -58,6 +58,8 @@ migrate_working_dir/
 !/screenshots/mobile-story-autoplay.png
 !/screenshots/web-account-search.png
 !/screenshots/mobile-account-search.png
+!/screenshots/web-caption-edit.png
+!/screenshots/mobile-caption-edit.png
 
 # Symbolication related
 app.*.symbols
