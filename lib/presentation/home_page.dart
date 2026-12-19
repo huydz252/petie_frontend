@@ -6,6 +6,7 @@ import 'profile_page.dart';
 import 'package:lottie/lottie.dart';
 
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:image_picker/image_picker.dart';
 import 'package:geolocator/geolocator.dart';
@@ -702,6 +703,33 @@ class _HomePageState extends State<HomePage> {
     }
     final pageController = PageController();
     var activeStory = 0;
+    var elapsedTicks = 0;
+    var paused = false;
+    BuildContext? storyContext;
+    StateSetter? updateStory;
+    final timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      final currentContext = storyContext;
+      final update = updateStory;
+      if (paused ||
+          currentContext == null ||
+          !currentContext.mounted ||
+          update == null) {
+        return;
+      }
+      if (elapsedTicks >= 49) {
+        elapsedTicks = 0;
+        if (activeStory == frames.length - 1) {
+          Navigator.pop(currentContext);
+        } else {
+          pageController.nextPage(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+          );
+        }
+      } else {
+        update(() => elapsedTicks++);
+      }
+    });
 
     if (petId != null) {
       setState(() => viewedStories.add(petId));
@@ -713,176 +741,207 @@ class _HomePageState extends State<HomePage> {
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 20),
         child: StatefulBuilder(
-          builder: (context, setStoryState) => Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: 430,
-                maxHeight: MediaQuery.sizeOf(context).height * .9,
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(22),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    PageView.builder(
-                      controller: pageController,
-                      itemCount: frames.length,
-                      onPageChanged: (index) =>
-                          setStoryState(() => activeStory = index),
-                      itemBuilder: (_, index) {
-                        final media =
-                            (frames[index]['mediaUrls'] as List? ?? [])
-                                .firstOrNull;
-                        return ColoredBox(
-                          color: const Color(0xFF171317),
-                          child: Center(child: _photo(media, double.infinity)),
-                        );
-                      },
-                    ),
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Color(0xA8000000),
-                            Colors.transparent,
-                            Colors.transparent,
-                            Color(0xB8000000),
-                          ],
-                          stops: [0, .22, .65, 1],
+          builder: (context, setStoryState) {
+            storyContext = context;
+            updateStory = setStoryState;
+            return Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 430,
+                  maxHeight: MediaQuery.sizeOf(context).height * .9,
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(22),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      PageView.builder(
+                        controller: pageController,
+                        itemCount: frames.length,
+                        onPageChanged: (index) => setStoryState(() {
+                          activeStory = index;
+                          elapsedTicks = 0;
+                        }),
+                        itemBuilder: (_, index) {
+                          final media =
+                              (frames[index]['mediaUrls'] as List? ?? [])
+                                  .firstOrNull;
+                          return ColoredBox(
+                            color: const Color(0xFF171317),
+                            child: Center(
+                              child: _photo(media, double.infinity),
+                            ),
+                          );
+                        },
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [
+                              Color(0xA8000000),
+                              Colors.transparent,
+                              Colors.transparent,
+                              Color(0xB8000000),
+                            ],
+                            stops: [0, .22, .65, 1],
+                          ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      top: 12,
-                      left: 12,
-                      right: 12,
-                      child: Row(
-                        children: List.generate(
-                          frames.length,
-                          (index) => Expanded(
-                            child: Container(
-                              height: 3,
-                              margin: const EdgeInsets.symmetric(horizontal: 2),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(
-                                  alpha: index <= activeStory ? 1 : .42,
+                      Positioned(
+                        top: 12,
+                        left: 12,
+                        right: 12,
+                        child: Row(
+                          children: List.generate(
+                            frames.length,
+                            (index) => Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
                                 ),
-                                borderRadius: BorderRadius.circular(4),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: LinearProgressIndicator(
+                                    minHeight: 3,
+                                    value: index < activeStory
+                                        ? 1
+                                        : index == activeStory
+                                        ? elapsedTicks / 50
+                                        : 0,
+                                    backgroundColor: Colors.white.withValues(
+                                      alpha: .42,
+                                    ),
+                                    valueColor: const AlwaysStoppedAnimation(
+                                      Colors.white,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      top: 27,
-                      left: 14,
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                colors: [instaPurple, coral, instaOrange],
+                      Positioned(
+                        top: 27,
+                        left: 14,
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(2),
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: LinearGradient(
+                                  colors: [instaPurple, coral, instaOrange],
+                                ),
+                              ),
+                              child: CircleAvatar(
+                                radius: 17,
+                                backgroundColor: Colors.white,
+                                child: ClipOval(
+                                  child: _photo(pet['avatarUrl'], 34),
+                                ),
                               ),
                             ),
-                            child: CircleAvatar(
-                              radius: 17,
-                              backgroundColor: Colors.white,
-                              child: ClipOval(
-                                child: _photo(pet['avatarUrl'], 34),
+                            const SizedBox(width: 9),
+                            Text(
+                              petName,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 9),
-                          Text(
-                            petName,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
+                            const SizedBox(width: 8),
+                            Text(
+                              'Tin hôm nay',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: .72),
+                                fontSize: 12,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Tin hôm nay',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: .72),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Positioned(
-                      top: 25,
-                      right: 8,
-                      child: IconButton(
-                        tooltip: 'Đóng tin',
-                        onPressed: () => Navigator.pop(dialogContext),
-                        icon: const Icon(Icons.close, color: Colors.white),
-                      ),
-                    ),
-                    Positioned(
-                      left: 18,
-                      right: 18,
-                      bottom: 22,
-                      child: Text(
-                        frames[activeStory]['caption']?.toString() ?? '',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          height: 1.35,
+                          ],
                         ),
                       ),
-                    ),
-                    Positioned.fill(
-                      top: 64,
-                      bottom: 72,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.translucent,
-                              onTap: () {
-                                if (activeStory > 0) {
-                                  pageController.previousPage(
-                                    duration: const Duration(milliseconds: 220),
-                                    curve: Curves.easeOut,
-                                  );
-                                }
-                              },
-                            ),
-                          ),
-                          Expanded(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.translucent,
-                              onTap: () {
-                                if (activeStory < frames.length - 1) {
-                                  pageController.nextPage(
-                                    duration: const Duration(milliseconds: 220),
-                                    curve: Curves.easeOut,
-                                  );
-                                } else {
-                                  Navigator.pop(dialogContext);
-                                }
-                              },
-                            ),
-                          ),
-                        ],
+                      Positioned(
+                        top: 25,
+                        right: 8,
+                        child: IconButton(
+                          tooltip: 'Đóng tin',
+                          onPressed: () => Navigator.pop(dialogContext),
+                          icon: const Icon(Icons.close, color: Colors.white),
+                        ),
                       ),
-                    ),
-                  ],
+                      Positioned(
+                        left: 18,
+                        right: 18,
+                        bottom: 22,
+                        child: Text(
+                          frames[activeStory]['caption']?.toString() ?? '',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                      Positioned.fill(
+                        top: 64,
+                        bottom: 72,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.translucent,
+                                onLongPressStart: (_) => paused = true,
+                                onLongPressEnd: (_) => paused = false,
+                                onTap: () {
+                                  if (activeStory > 0) {
+                                    pageController.previousPage(
+                                      duration: const Duration(
+                                        milliseconds: 220,
+                                      ),
+                                      curve: Curves.easeOut,
+                                    );
+                                  }
+                                },
+                              ),
+                            ),
+                            Expanded(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.translucent,
+                                onLongPressStart: (_) => paused = true,
+                                onLongPressEnd: (_) => paused = false,
+                                onTap: () {
+                                  if (activeStory < frames.length - 1) {
+                                    pageController.nextPage(
+                                      duration: const Duration(
+                                        milliseconds: 220,
+                                      ),
+                                      curve: Curves.easeOut,
+                                    );
+                                  } else {
+                                    Navigator.pop(dialogContext);
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
-    ).whenComplete(pageController.dispose);
+    ).whenComplete(() {
+      timer.cancel();
+      pageController.dispose();
+    });
   }
 
   Widget _post(Json p) => Card(
