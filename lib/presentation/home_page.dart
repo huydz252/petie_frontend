@@ -1623,28 +1623,33 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 12),
           const Text('Liên hệ qua chat để giữ kín thông tin cá nhân.'),
           const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              if (bloc.repository.demo) {
-                _chat({'id': 'r1', 'name': 'Cứu hộ ${a['pet']?['name']}'});
-              } else {
-                try {
-                  final repo = bloc.repository;
-                  await repo.create('chat/rooms', {'userId': a['authorId']});
-                  bloc.add(LoadApp());
-                  setState(() => tab = 4);
-                } catch (e) {
-                  if (mounted) {
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(SnackBar(content: Text('$e')));
-                  }
-                }
-              }
-            },
-            icon: const Icon(Icons.chat_bubble_outline),
-            label: const Text('Nhắn tin cho người báo'),
-          ),
+          if (a['authorId'] != bloc.repository.userId)
+            FilledButton.icon(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await _startChat(a['authorId'].toString());
+              },
+              icon: const Icon(Icons.chat_bubble_outline),
+              label: const Text('Nhắn tin cho người báo'),
+            ),
+          if (a['authorId'] != bloc.repository.userId)
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _reportSighting(a);
+              },
+              icon: const Icon(Icons.visibility_outlined),
+              label: const Text('Tôi đã nhìn thấy bé'),
+            ),
+          if (a['authorId'] == bloc.repository.userId)
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _showSightings(a);
+              },
+              icon: const Icon(Icons.location_on_outlined),
+              label: const Text('Xem tin báo đã thấy'),
+            ),
           if (a['authorId'] == bloc.repository.userId)
             TextButton(
               onPressed: () {
@@ -1657,6 +1662,131 @@ class _HomePageState extends State<HomePage> {
       ),
     ),
   );
+
+  Future<void> _startChat(String otherId) async {
+    if (bloc.repository.demo) {
+      _chat({'id': 'r1', 'name': 'Cứu hộ Petie'});
+      return;
+    }
+    try {
+      await bloc.repository.create('chat/rooms', {'userId': otherId});
+      if (!mounted) return;
+      bloc.add(LoadApp());
+      setState(() => tab = 4);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$error')));
+      }
+    }
+  }
+
+  Future<void> _reportSighting(Json alert) async {
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw Exception('Cần cấp quyền vị trí để gửi tin báo đã thấy');
+      }
+      final position = await Geolocator.getCurrentPosition();
+      if (!mounted) return;
+      _form(
+        'Báo đã nhìn thấy ${alert['pet']?['name'] ?? 'bé'}',
+        {'note': 'Bạn đã nhìn thấy bé ở đâu?', 'photoUrl': 'Ảnh (nếu có)'},
+        (values) => bloc.add(
+          Mutate(
+            (repository) => repository.reportSighting(alert['id'].toString(), {
+              'latitude': position.latitude,
+              'longitude': position.longitude,
+              'note': values['note'],
+              if (values['photoUrl'] != null) 'photoUrl': values['photoUrl'],
+            }),
+          ),
+        ),
+        optional: {'photoUrl'},
+        intro: 'Vị trí GPS này chỉ được gửi cho chủ thú cưng, không hiển thị công khai.',
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$error')));
+      }
+    }
+  }
+
+  void _showSightings(Json alert) {
+    final reports = bloc.repository.sightings(alert['id'].toString());
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Tin báo về ${alert['pet']?['name'] ?? 'bé'}'),
+        content: SizedBox(
+          width: 460,
+          height: 360,
+          child: FutureBuilder<List<Json>>(
+            future: reports,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return Text('Không tải được tin báo: ${snapshot.error}');
+              }
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (snapshot.data!.isEmpty) {
+                return const Center(child: Text('Chưa có tin báo đã thấy.'));
+              }
+              return ListView.builder(
+                itemCount: snapshot.data!.length,
+                itemBuilder: (context, index) {
+                  final report = snapshot.data![index];
+                  return Card(
+                    child: Column(
+                      children: [
+                        ListTile(
+                          title: Text(
+                            report['reporter']?['fullName'] ?? 'Người báo',
+                          ),
+                          subtitle: Text(
+                            '${report['note']}\nVị trí: ${report['latitude']}, ${report['longitude']}',
+                          ),
+                          isThreeLine: true,
+                          trailing: report['photoUrl'] == null
+                              ? null
+                              : SizedBox(
+                                  width: 52,
+                                  height: 52,
+                                  child: _photo(report['photoUrl'], 52),
+                                ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () {
+                            Navigator.pop(dialogContext);
+                            _startChat(report['reporterId'].toString());
+                          },
+                          icon: const Icon(Icons.chat_bubble_outline),
+                          label: const Text('Nhắn người báo đã thấy'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Đóng'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _rooms(AppState s) {
     final query = roomQuery.trim().toLowerCase();
     final rooms = s.list('rooms').where((room) {
@@ -3027,7 +3157,8 @@ class _HomePageState extends State<HomePage> {
                           suffixIcon:
                               (e.key == 'mediaUrl' ||
                                   e.key == 'avatarUrl' ||
-                                  e.key == 'attachmentUrl')
+                                  e.key == 'attachmentUrl' ||
+                                  e.key == 'photoUrl')
                               ? IconButton(
                                   icon: const Icon(
                                     Icons.photo_library_outlined,
@@ -3098,7 +3229,8 @@ class _HomePageState extends State<HomePage> {
                           }
                           if ((e.key == 'mediaUrl' ||
                                   e.key == 'avatarUrl' ||
-                                  e.key == 'attachmentUrl') &&
+                                  e.key == 'attachmentUrl' ||
+                                  e.key == 'photoUrl') &&
                               !v!.startsWith('https://') &&
                               !v.startsWith('data:image/') &&
                               !v.startsWith('http://')) {

@@ -162,6 +162,19 @@ void main() {
       expect(comments.last['parentId'], parent['id']);
     },
   );
+  test('SOS sighting persists in demo mode', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    await repo.reportSighting('s1', {
+      'latitude': 10.78,
+      'longitude': 106.69,
+      'note': 'Đã nhìn thấy ở công viên',
+    });
+    final reports = await AppRepository(prefs).sightings('s1');
+    expect(reports.single['note'], 'Đã nhìn thấy ở công viên');
+    expect(reports.single['latitude'], 10.78);
+  });
   test('demo video attaches to a post and survives reload', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

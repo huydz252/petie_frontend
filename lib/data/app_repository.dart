@@ -382,6 +382,39 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<void> reportSighting(String sosId, Json data) async {
+    if (!demo) {
+      await api.dio.post('/sos/$sosId/sightings', data: data);
+      return;
+    }
+    final alert = (local['sos'] as List).firstWhere(
+      (item) => item['id'] == sosId,
+    );
+    if (alert['status'] != 'MISSING' || alert['authorId'] == userId) {
+      throw Exception('Không thể báo đã thấy cho SOS này');
+    }
+    final sightings =
+        local.putIfAbsent('sightings', () => <String, dynamic>{}) as Map;
+    final reports = sightings.putIfAbsent(sosId, () => <Json>[]) as List;
+    reports.add({
+      ...data,
+      'id': DateTime.now().microsecondsSinceEpoch.toString(),
+      'reporterId': userId,
+      'createdAt': DateTime.now().toIso8601String(),
+      'reporter': {'fullName': 'Bạn'},
+    });
+    await _save();
+  }
+
+  @override
+  Future<List<Json>> sightings(String sosId) async {
+    if (!demo) {
+      return List<Json>.from((await api.dio.get('/sos/$sosId/sightings')).data);
+    }
+    return List<Json>.from((local['sightings'] as Map?)?[sosId] ?? []);
+  }
+
+  @override
   Future<List<Json>> messages(String roomId) async {
     if (!demo) {
       socket?.emit('join_room', roomId);

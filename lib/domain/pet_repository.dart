@@ -20,6 +20,8 @@ abstract class PetRepository {
   Future<String> uploadVideo(List<int> bytes);
   Future<void> updateLocation(double latitude, double longitude);
   Future<void> resolve(String id);
+  Future<void> reportSighting(String sosId, Json data);
+  Future<List<Json>> sightings(String sosId);
   Future<List<Json>> messages(String roomId);
   Future<void> markRoomRead(String roomId);
   Future<void> sendMessage(String roomId, String content, {String? mediaUrl});
