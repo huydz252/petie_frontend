@@ -108,6 +108,15 @@ void main() {
     final restored = AppRepository(prefs);
     expect((await restored.load())['rooms'][0]['unreadCount'], 0);
   });
+  test('medical records can be edited and deleted in demo mode', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    await repo.updateMedical('v1', {'title': 'Tái khám'});
+    expect((await AppRepository(prefs).load())['medical'][0]['title'], 'Tái khám');
+    await repo.deleteMedical('v1');
+    expect((await AppRepository(prefs).load())['medical'], isEmpty);
+  });
   test('demo video attaches to a post and survives reload', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

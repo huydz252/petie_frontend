@@ -11,6 +11,8 @@ abstract class PetRepository {
   bool isSaved(String id);
   Future<void> toggleSaved(String id);
   Future<void> updatePet(String id, Json data);
+  Future<void> updateMedical(String id, Json data);
+  Future<void> deleteMedical(String id);
   Future<void> updateProfile(Json data);
   Future<void> updatePost(String id, Json data);
   Future<void> deletePost(String id);

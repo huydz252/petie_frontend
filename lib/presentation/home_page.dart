@@ -300,7 +300,10 @@ class _HomePageState extends State<HomePage> {
                     icon: Icon(Icons.pets_outlined),
                     label: 'Thú cưng',
                   ),
-                  const NavigationDestination(icon: Icon(Icons.radar), label: 'SOS'),
+                  const NavigationDestination(
+                    icon: Icon(Icons.radar),
+                    label: 'SOS',
+                  ),
                   const NavigationDestination(
                     icon: Icon(Icons.favorite_outline),
                     label: 'Sổ y tế',
@@ -308,7 +311,9 @@ class _HomePageState extends State<HomePage> {
                   NavigationDestination(
                     icon: Badge(
                       isLabelVisible: unreadMessages > 0,
-                      label: Text(unreadMessages > 99 ? '99+' : '$unreadMessages'),
+                      label: Text(
+                        unreadMessages > 99 ? '99+' : '$unreadMessages',
+                      ),
                       child: const Icon(Icons.chat_bubble_outline),
                     ),
                     label: 'Tin nhắn',
@@ -1402,6 +1407,20 @@ class _HomePageState extends State<HomePage> {
                           ],
                         ),
                       ),
+                      PopupMenuButton<String>(
+                        tooltip: 'Tùy chọn hồ sơ y tế',
+                        onSelected: (action) {
+                          if (action == 'edit') _editMedical(m);
+                          if (action == 'delete') _deleteMedical(m);
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: 'edit',
+                            child: Text('Chỉnh sửa'),
+                          ),
+                          PopupMenuItem(value: 'delete', child: Text('Xóa')),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -1414,6 +1433,62 @@ class _HomePageState extends State<HomePage> {
   }
 
   String _date(dynamic v) => v == null ? '—' : v.toString().split('T').first;
+
+  void _editMedical(Json log) => _form(
+    'Chỉnh sửa hồ sơ y tế',
+    {
+      'title': 'Tên dịch vụ',
+      'clinicName': 'Phòng khám',
+      'performedAt': 'Ngày thực hiện (YYYY-MM-DD)',
+      'nextDueDate': 'Ngày nhắc lại (YYYY-MM-DD)',
+      'notes': 'Ghi chú',
+      'attachmentUrl': 'Ảnh giấy khám hoặc hóa đơn',
+    },
+    (values) {
+      final attachment = values.remove('attachmentUrl');
+      if (attachment != null && attachment.toString().isNotEmpty) {
+        values['attachmentUrls'] = [attachment];
+      }
+      bloc.add(
+        Mutate((repository) => repository.updateMedical(log['id'], values)),
+      );
+    },
+    optional: {'clinicName', 'nextDueDate', 'notes', 'attachmentUrl'},
+    initial: {
+      'title': log['title'],
+      'clinicName': log['clinicName'],
+      'performedAt': _date(log['performedAt']),
+      'nextDueDate': log['nextDueDate'] == null
+          ? ''
+          : _date(log['nextDueDate']),
+      'notes': log['notes'],
+      'attachmentUrl': (log['attachmentUrls'] as List? ?? []).firstOrNull,
+    },
+  );
+
+  Future<void> _deleteMedical(Json log) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Xóa hồ sơ y tế?'),
+        content: Text('Hồ sơ “${log['title']}” sẽ bị xóa.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Hủy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      bloc.add(Mutate((repository) => repository.deleteMedical(log['id'])));
+    }
+  }
+
   Widget _sos(AppState s) {
     final alerts = s
         .list('sos')
@@ -1720,10 +1795,12 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  int _unreadTotal(AppState state) => state.list('rooms').fold<int>(
-    0,
-    (total, room) => total + ((room['unreadCount'] as num?)?.toInt() ?? 0),
-  );
+  int _unreadTotal(AppState state) => state
+      .list('rooms')
+      .fold<int>(
+        0,
+        (total, room) => total + ((room['unreadCount'] as num?)?.toInt() ?? 0),
+      );
 
   Widget _roomSearchField() => TextField(
     controller: roomSearchController,

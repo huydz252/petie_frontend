@@ -198,6 +198,28 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<void> updateMedical(String id, Json data) async {
+    if (!demo) {
+      await api.dio.patch('/medical/$id', data: data);
+      return;
+    }
+    (local['medical'] as List)
+        .firstWhere((log) => log['id'] == id)
+        .addAll(data);
+    await _save();
+  }
+
+  @override
+  Future<void> deleteMedical(String id) async {
+    if (!demo) {
+      await api.dio.delete('/medical/$id');
+      return;
+    }
+    (local['medical'] as List).removeWhere((log) => log['id'] == id);
+    await _save();
+  }
+
+  @override
   Future<void> updateProfile(Json data) async {
     if (!demo) {
       await api.dio.patch('/users/me', data: data);
