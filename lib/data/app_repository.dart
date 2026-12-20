@@ -66,6 +66,41 @@ class AppRepository implements PetRepository {
       ? (prefs.getStringList(_savedKey) ?? []).contains(id)
       : _savedIds.contains(id);
 
+  String get _followingKey => 'following:${demo ? 'demo' : userId}';
+
+  @override
+  Future<Json> followState(String targetId) async {
+    if (!demo) {
+      return Json.from((await api.dio.get('/users/$targetId/follow')).data);
+    }
+    final following = (prefs.getStringList(_followingKey) ?? []).contains(
+      targetId,
+    );
+    return {
+      'followerCount': following ? 1 : 0,
+      'followingCount': 0,
+      'isFollowing': following,
+    };
+  }
+
+  @override
+  Future<Json> setFollowing(String targetId, bool following) async {
+    if (!demo) {
+      final response = following
+          ? await api.dio.put('/users/$targetId/follow')
+          : await api.dio.delete('/users/$targetId/follow');
+      return Json.from(response.data);
+    }
+    final ids = (prefs.getStringList(_followingKey) ?? []).toSet();
+    if (following) {
+      ids.add(targetId);
+    } else {
+      ids.remove(targetId);
+    }
+    await prefs.setStringList(_followingKey, ids.toList());
+    return followState(targetId);
+  }
+
   @override
   Future<void> toggleSaved(String id) async {
     if (!demo) {
@@ -89,7 +124,13 @@ class AppRepository implements PetRepository {
   @override
   Future<Json> load() async {
     if (demo) {
-      return jsonDecode(jsonEncode(local)) as Json;
+      final data = jsonDecode(jsonEncode(local)) as Json;
+      final profile = Json.from(data['profile'] as Map);
+      profile['followingCount'] =
+          (prefs.getStringList(_followingKey) ?? []).length;
+      profile['followerCount'] = 0;
+      data['profile'] = profile;
+      return data;
     }
     if (userId == null) {
       return {
@@ -131,6 +172,12 @@ class AppRepository implements PetRepository {
     } on DioException catch (error) {
       if (error.response?.statusCode != 404) rethrow;
     }
+    final profile = Json.from(result[5].data);
+    try {
+      profile.addAll(await followState(userId!));
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 404) rethrow;
+    }
     for (final log in List<Json>.from(result[3].data)) {
       await Notifications.remind(log);
     }
@@ -143,7 +190,7 @@ class AppRepository implements PetRepository {
       'medical': result[3].data,
       'rooms': result[4].data,
       'notifications': notifications,
-      'profile': result[5].data,
+      'profile': profile,
     };
   }
 

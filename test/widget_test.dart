@@ -16,6 +16,8 @@ import 'package:latlong2/latlong.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   testWidgets('explore finds an account and opens its posts', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
     final post = {
       'id': 'p1',
       'author': {'id': 'u1', 'fullName': 'Mai Anh'},
@@ -26,6 +28,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: ExplorePage(
+          repository: AppRepository(prefs),
           state: AppState(
             data: {
               'posts': [post],
@@ -42,6 +45,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.text('1 bài viết'), findsWidgets);
+    expect(find.text('Theo dõi'), findsOneWidget);
+    await tester.tap(find.text('Theo dõi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đang theo dõi'), findsOneWidget);
+    expect((await AppRepository(prefs).followState('u1'))['isFollowing'], true);
   });
   testWidgets('CARTO map opens a lost pet from its marker', (tester) async {
     var opened = false;

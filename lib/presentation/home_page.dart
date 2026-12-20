@@ -3086,8 +3086,11 @@ class _HomePageState extends State<HomePage> {
     ).whenComplete(captionController.dispose);
   }
 
-  Widget _exploreView(AppState state) =>
-      ExplorePage(state: state, onPostSelected: _openExplorePost);
+  Widget _exploreView(AppState state) => ExplorePage(
+    state: state,
+    onPostSelected: _openExplorePost,
+    repository: bloc.repository,
+  );
 
   void _openExplore(AppState state) {
     if (_desktopWeb) {

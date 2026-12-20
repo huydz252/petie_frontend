@@ -59,10 +59,6 @@ class ProfilePage extends StatelessWidget {
           authorName.startsWith('$normalizedName &');
     }).toList();
     final gallery = ownPosts;
-    final totalLikes = ownPosts.fold<int>(
-      0,
-      (total, post) => total + ((post['likeCount'] as num?)?.toInt() ?? 0),
-    );
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
@@ -149,7 +145,14 @@ class ProfilePage extends StatelessWidget {
                       children: [
                         _stat('${gallery.length}', 'Bài viết'),
                         _stat('${pets.length}', 'Bạn nhỏ'),
-                        _stat('$totalLikes', 'Lượt thích'),
+                        _stat(
+                          '${profile['followerCount'] ?? 0}',
+                          'Theo dõi bạn',
+                        ),
+                        _stat(
+                          '${profile['followingCount'] ?? 0}',
+                          'Đang theo dõi',
+                        ),
                       ],
                     ),
                   ),

@@ -11,8 +11,14 @@ const _coral = Color(0xFFC13584);
 class ExplorePage extends StatefulWidget {
   final AppState state;
   final ValueChanged<Json>? onPostSelected;
+  final PetRepository? repository;
 
-  const ExplorePage({super.key, required this.state, this.onPostSelected});
+  const ExplorePage({
+    super.key,
+    required this.state,
+    this.onPostSelected,
+    this.repository,
+  });
 
   @override
   State<ExplorePage> createState() => _ExplorePageState();
@@ -272,62 +278,131 @@ class _ExplorePageState extends State<ExplorePage> {
 
   void _showAuthor(List<Json> posts) {
     final author = posts.first['author'] as Map? ?? const {};
+    final repository = widget.repository;
+    final authorId =
+        author['id']?.toString() ??
+        (repository?.demo == true ? 'demo:${author['fullName']}' : null);
+    final followFuture =
+        repository == null || authorId == null || authorId == repository.userId
+        ? null
+        : repository.followState(authorId);
+    Json? followState;
+    var busy = false;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
       constraints: const BoxConstraints(maxWidth: 680),
-      builder: (sheetContext) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.sizeOf(sheetContext).height * .78,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-            children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 34,
-                    child: ClipOval(child: _photo(author['avatarUrl'])),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          author['fullName']?.toString() ?? 'Bạn',
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        Text('${posts.length} bài viết'),
-                      ],
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.sizeOf(sheetContext).height * .78,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 34,
+                      child: ClipOval(child: _photo(author['avatarUrl'])),
                     ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            author['fullName']?.toString() ?? 'Bạn',
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          Text('${posts.length} bài viết'),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (followFuture != null) ...[
+                  const SizedBox(height: 14),
+                  FutureBuilder<Json>(
+                    future: followFuture,
+                    builder: (context, snapshot) {
+                      final current = followState ?? snapshot.data;
+                      if (current == null) {
+                        return snapshot.hasError
+                            ? const Text('Không tải được trạng thái theo dõi')
+                            : const LinearProgressIndicator();
+                      }
+                      final isFollowing = current['isFollowing'] == true;
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${current['followerCount'] ?? 0} người theo dõi',
+                            ),
+                          ),
+                          FilledButton.tonal(
+                            onPressed: busy
+                                ? null
+                                : () async {
+                                    setSheetState(() => busy = true);
+                                    try {
+                                      final updated = await repository!
+                                          .setFollowing(
+                                            authorId!,
+                                            !isFollowing,
+                                          );
+                                      if (!sheetContext.mounted) return;
+                                      setSheetState(() {
+                                        followState = updated;
+                                        busy = false;
+                                      });
+                                    } catch (_) {
+                                      if (!sheetContext.mounted) return;
+                                      setSheetState(() => busy = false);
+                                      ScaffoldMessenger.of(sheetContext)
+                                          .showSnackBar(
+                                            const SnackBar(
+                                              content: Text(
+                                                'Không cập nhật được theo dõi.',
+                                              ),
+                                            ),
+                                          );
+                                    }
+                                  },
+                            child: Text(
+                              isFollowing ? 'Đang theo dõi' : 'Theo dõi',
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ],
-              ),
-              const SizedBox(height: 22),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 3,
-                  crossAxisSpacing: 3,
-                ),
-                itemCount: posts.length,
-                itemBuilder: (_, index) => InkWell(
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    widget.onPostSelected?.call(posts[index]);
-                  },
-                  child: _photo(
-                    (posts[index]['mediaUrls'] as List? ?? []).firstOrNull,
+                const SizedBox(height: 22),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    mainAxisSpacing: 3,
+                    crossAxisSpacing: 3,
+                  ),
+                  itemCount: posts.length,
+                  itemBuilder: (_, index) => InkWell(
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      widget.onPostSelected?.call(posts[index]);
+                    },
+                    child: _photo(
+                      (posts[index]['mediaUrls'] as List? ?? []).firstOrNull,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
