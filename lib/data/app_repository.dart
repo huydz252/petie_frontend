@@ -247,7 +247,10 @@ class AppRepository implements PetRepository {
   @override
   Future<void> create(String resource, Json data) async {
     if (!demo) {
-      await api.dio.post('/$resource', data: data);
+      final response = await api.dio.post('/$resource', data: data);
+      if (resource.contains('/medical')) {
+        await Notifications.remind(Json.from(response.data));
+      }
       return;
     }
     final item = <String, dynamic>{
@@ -318,12 +321,13 @@ class AppRepository implements PetRepository {
   @override
   Future<void> updateMedical(String id, Json data) async {
     if (!demo) {
-      await api.dio.patch('/medical/$id', data: data);
+      final response = await api.dio.patch('/medical/$id', data: data);
+      await Notifications.remind(Json.from(response.data));
       return;
     }
-    (local['medical'] as List)
-        .firstWhere((log) => log['id'] == id)
-        .addAll(data);
+    final log = (local['medical'] as List).firstWhere((log) => log['id'] == id);
+    log.addAll(data);
+    await Notifications.remind(Json.from(log));
     await _save();
   }
 
@@ -331,9 +335,11 @@ class AppRepository implements PetRepository {
   Future<void> deleteMedical(String id) async {
     if (!demo) {
       await api.dio.delete('/medical/$id');
+      await Notifications.cancelReminder(id);
       return;
     }
     (local['medical'] as List).removeWhere((log) => log['id'] == id);
+    await Notifications.cancelReminder(id);
     await _save();
   }
 

@@ -1529,7 +1529,14 @@ class _HomePageState extends State<HomePage> {
       final attachment = values.remove('attachmentUrl');
       if (attachment != null && attachment.toString().isNotEmpty) {
         values['attachmentUrls'] = [attachment];
+      } else if ((log['attachmentUrls'] as List? ?? []).isNotEmpty) {
+        values['attachmentUrls'] = <String>[];
       }
+      if (!values.containsKey('nextDueDate') && log['nextDueDate'] != null) {
+        values['nextDueDate'] = null;
+      }
+      values.putIfAbsent('clinicName', () => '');
+      values.putIfAbsent('notes', () => '');
       bloc.add(
         Mutate((repository) => repository.updateMedical(log['id'], values)),
       );

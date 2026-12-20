@@ -8,4 +8,6 @@ class Notifications {
   static Future<void> enablePush(dynamic api) async {}
 
   static Future<void> remind(dynamic medical) async {}
+
+  static Future<void> cancelReminder(String id) async {}
 }

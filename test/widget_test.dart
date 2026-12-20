@@ -194,11 +194,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final repo = AppRepository(prefs);
-    await repo.updateMedical('v1', {'title': 'Tái khám'});
+    await repo.updateMedical('v1', {'title': 'Tái khám', 'nextDueDate': null});
     expect(
       (await AppRepository(prefs).load())['medical'][0]['title'],
       'Tái khám',
     );
+    expect((await AppRepository(prefs).load())['medical'][0]['nextDueDate'], isNull);
     await repo.deleteMedical('v1');
     expect((await AppRepository(prefs).load())['medical'], isEmpty);
   });

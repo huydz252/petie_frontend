@@ -16,6 +16,14 @@ Future<void> backgroundMessage(RemoteMessage message) async {
 class Notifications {
   static final plugin = FlutterLocalNotificationsPlugin();
   static bool ready = false;
+  static int _medicalNotificationId(String id) => id.codeUnits.fold<int>(
+    0,
+    (a, b) => ((a * 31) + b) & 0x7fffffff,
+  );
+
+  static Future<void> cancelReminder(String id) async {
+    if (ready) await plugin.cancel(id: _medicalNotificationId(id));
+  }
   static Future<void> initialize() async {
     if (kIsWeb ||
         (defaultTargetPlatform != TargetPlatform.android &&
@@ -65,8 +73,11 @@ class Notifications {
   }
 
   static Future<void> remind(Json medical) async {
-    if (!ready || medical['nextDueDate'] == null) return;
-    final due = DateTime.tryParse(medical['nextDueDate']);
+    if (!ready) return;
+    final id = (medical['id'] ?? medical['title']).toString();
+    await cancelReminder(id);
+    if (medical['nextDueDate'] == null) return;
+    final due = DateTime.tryParse(medical['nextDueDate'].toString());
     if (due == null || !due.isAfter(DateTime.now())) return;
     await plugin
         .resolvePlatformSpecificImplementation<
@@ -74,10 +85,7 @@ class Notifications {
         >()
         ?.requestNotificationsPermission();
     await plugin.zonedSchedule(
-      id: (medical['id'] ?? medical['title']).toString().codeUnits.fold<int>(
-        0,
-        (a, b) => ((a * 31) + b) & 0x7fffffff,
-      ),
+      id: _medicalNotificationId(id),
       title: 'Đến lịch chăm sóc bé 🐾',
       body: medical['title'],
       scheduledDate: tz.TZDateTime.from(due, tz.UTC),
