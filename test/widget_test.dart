@@ -99,6 +99,15 @@ void main() {
     await savedRepo.toggleSaved('p1');
     expect(AppRepository(savedPrefs).isSaved('p1'), false);
   });
+  test('opening a demo chat clears and persists its unread count', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    (repo.local['rooms'] as List).first['unreadCount'] = 3;
+    await repo.markRoomRead('r1');
+    final restored = AppRepository(prefs);
+    expect((await restored.load())['rooms'][0]['unreadCount'], 0);
+  });
   test('demo video attaches to a post and survives reload', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

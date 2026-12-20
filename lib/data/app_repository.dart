@@ -333,6 +333,18 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<void> markRoomRead(String roomId) async {
+    if (!demo) {
+      await api.dio.put('/chat/rooms/$roomId/read');
+      return;
+    }
+    for (final room in List<Json>.from(local['rooms'] ?? [])) {
+      if (room['id'] == roomId) room['unreadCount'] = 0;
+    }
+    await _save();
+  }
+
+  @override
   Future<void> sendMessage(
     String roomId,
     String content, {

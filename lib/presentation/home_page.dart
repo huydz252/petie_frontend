@@ -64,6 +64,7 @@ class _HomePageState extends State<HomePage> {
       final screenWidth = MediaQuery.sizeOf(context).width;
       final compactToolbar = screenWidth < 600;
       final desktopWeb = kIsWeb && screenWidth >= 900;
+      final unreadMessages = _unreadTotal(state);
       return Scaffold(
         appBar: desktopWeb
             ? null
@@ -289,23 +290,27 @@ class _HomePageState extends State<HomePage> {
                 onDestinationSelected: (value) => setState(() => tab = value),
                 labelBehavior:
                     NavigationDestinationLabelBehavior.onlyShowSelected,
-                destinations: const [
-                  NavigationDestination(
+                destinations: [
+                  const NavigationDestination(
                     icon: Icon(Icons.home_outlined),
                     selectedIcon: Icon(Icons.home),
                     label: 'Bảng tin',
                   ),
-                  NavigationDestination(
+                  const NavigationDestination(
                     icon: Icon(Icons.pets_outlined),
                     label: 'Thú cưng',
                   ),
-                  NavigationDestination(icon: Icon(Icons.radar), label: 'SOS'),
-                  NavigationDestination(
+                  const NavigationDestination(icon: Icon(Icons.radar), label: 'SOS'),
+                  const NavigationDestination(
                     icon: Icon(Icons.favorite_outline),
                     label: 'Sổ y tế',
                   ),
                   NavigationDestination(
-                    icon: Icon(Icons.chat_bubble_outline),
+                    icon: Badge(
+                      isLabelVisible: unreadMessages > 0,
+                      label: Text(unreadMessages > 99 ? '99+' : '$unreadMessages'),
+                      child: const Icon(Icons.chat_bubble_outline),
+                    ),
                     label: 'Tin nhắn',
                   ),
                 ],
@@ -387,7 +392,17 @@ class _HomePageState extends State<HomePage> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  leading: Icon(entry.$1, size: 25),
+                  leading: entry.$2 == 'Tin nhắn'
+                      ? Badge(
+                          isLabelVisible: _unreadTotal(state) > 0,
+                          label: Text(
+                            _unreadTotal(state) > 99
+                                ? '99+'
+                                : '${_unreadTotal(state)}',
+                          ),
+                          child: Icon(entry.$1, size: 25),
+                        )
+                      : Icon(entry.$1, size: 25),
                   title: sidebarExpanded
                       ? Text(
                           entry.$2,
@@ -1628,6 +1643,7 @@ class _HomePageState extends State<HomePage> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
+                              trailing: _unreadBadge(room),
                               onTap: () => setState(() => selectedRoom = room),
                             );
                           },
@@ -1676,7 +1692,7 @@ class _HomePageState extends State<HomePage> {
               ),
               title: Text(r['name'] ?? 'Người bạn Petie'),
               subtitle: Text(r['lastMessage'] ?? 'Bắt đầu trò chuyện'),
-              trailing: const Icon(Icons.chevron_right),
+              trailing: _unreadBadge(r) ?? const Icon(Icons.chevron_right),
               onTap: () => _chat(r),
             ),
           ),
@@ -1690,6 +1706,24 @@ class _HomePageState extends State<HomePage> {
       ],
     );
   }
+
+  Widget? _unreadBadge(Json room) {
+    final count = (room['unreadCount'] as num?)?.toInt() ?? 0;
+    if (count <= 0) return null;
+    return CircleAvatar(
+      radius: 11,
+      backgroundColor: coral,
+      child: Text(
+        count > 99 ? '99+' : '$count',
+        style: const TextStyle(color: Colors.white, fontSize: 10),
+      ),
+    );
+  }
+
+  int _unreadTotal(AppState state) => state.list('rooms').fold<int>(
+    0,
+    (total, room) => total + ((room['unreadCount'] as num?)?.toInt() ?? 0),
+  );
 
   Widget _roomSearchField() => TextField(
     controller: roomSearchController,
@@ -3025,6 +3059,10 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> _load({bool forceScroll = false}) async {
     try {
       final data = await widget.repository.messages(widget.room['id']);
+      if (!mounted) return;
+      await widget.repository.markRoomRead(widget.room['id']);
+      if (!mounted) return;
+      context.read<AppBloc>().add(LoadApp());
       if (mounted) {
         final shouldScroll =
             forceScroll ||

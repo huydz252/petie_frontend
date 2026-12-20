@@ -19,6 +19,7 @@ abstract class PetRepository {
   Future<void> updateLocation(double latitude, double longitude);
   Future<void> resolve(String id);
   Future<List<Json>> messages(String roomId);
+  Future<void> markRoomRead(String roomId);
   Future<void> sendMessage(String roomId, String content, {String? mediaUrl});
   Stream<Json> get events;
   bool get demo;
