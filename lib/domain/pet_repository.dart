@@ -22,6 +22,7 @@ abstract class PetRepository {
   Future<void> resolve(String id);
   Future<void> reportSighting(String sosId, Json data);
   Future<List<Json>> sightings(String sosId);
+  Future<Json?> sosDetail(String sosId);
   Future<List<Json>> messages(String roomId);
   Future<void> markRoomRead(String roomId);
   Future<void> markNotificationRead(String id);

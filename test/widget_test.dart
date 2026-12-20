@@ -236,6 +236,11 @@ void main() {
     var data = await repo.load();
     final own = data['sos'][0];
     expect(own['authorId'], 'me');
+    expect(
+      (await repo.sosDetail(own['id'].toString()))?['pet']['name'],
+      'Milo',
+    );
+    expect(await repo.sosDetail('s1'), isNull);
     await repo.resolve(own['id']);
     await repo.create('posts', {
       'caption': 'Xin chào',

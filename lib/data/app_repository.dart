@@ -435,6 +435,22 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<Json?> sosDetail(String sosId) async {
+    if (!demo) {
+      try {
+        return Json.from((await api.dio.get('/sos/$sosId')).data);
+      } on DioException catch (error) {
+        if (error.response?.statusCode == 404) return null;
+        rethrow;
+      }
+    }
+    for (final alert in List<Json>.from(local['sos'] ?? [])) {
+      if (alert['id'] == sosId && alert['authorId'] == userId) return alert;
+    }
+    return null;
+  }
+
+  @override
   Future<List<Json>> messages(String roomId) async {
     if (!demo) {
       socket?.emit('join_room', roomId);

@@ -520,16 +520,7 @@ class _HomePageState extends State<HomePage> {
           }
         }
       } else if (item['kind'] == 'SOS_SIGHTING') {
-        if (!inline) Navigator.pop(context);
-        setState(() => tab = 2);
-        final sos = state
-            .list('sos')
-            .where((alert) => alert['id'] == referenceId);
-        if (sos.isNotEmpty) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _sosDetail(sos.first);
-          });
-        }
+        _openSosNotification(state, referenceId, inline: inline);
       }
     },
     onMedicalSelected: (item) {
@@ -562,6 +553,34 @@ class _HomePageState extends State<HomePage> {
       }
     },
   );
+
+  Future<void> _openSosNotification(
+    AppState state,
+    String? sosId, {
+    required bool inline,
+  }) async {
+    if (!inline) Navigator.pop(context);
+    setState(() => tab = 2);
+    if (sosId == null) return;
+    Json? alert;
+    try {
+      alert = await bloc.repository.sosDetail(sosId);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không tải được chi tiết SOS.')),
+      );
+    }
+    alert ??= state
+        .list('sos')
+        .where((item) => item['id'] == sosId)
+        .firstOrNull;
+    if (!mounted || alert == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _sosDetail(alert!);
+    });
+  }
+
   void _editProfile(AppState state) => _form(
     'Chỉnh sửa hồ sơ',
     {'fullName': 'Tên hiển thị', 'avatarUrl': 'Ảnh đại diện (không bắt buộc)'},
