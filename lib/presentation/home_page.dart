@@ -1939,9 +1939,13 @@ class _HomePageState extends State<HomePage> {
   void _comments(Json post) {
     final comments = List<Json>.from(post['comments'] as List? ?? []);
     final controller = TextEditingController();
+    final commentFocus = FocusNode();
     final commentsScrollController = ScrollController();
     final isWide = MediaQuery.sizeOf(context).width >= 760;
     var isSendingComment = false;
+    String? replyingTo;
+    String? replyingMention;
+    String? replyingId;
     final pendingLikes = <String>{};
 
     String commentAge(dynamic value) {
@@ -1965,6 +1969,7 @@ class _HomePageState extends State<HomePage> {
         final added = await bloc.repository.addComment(
           post['id'].toString(),
           content,
+          parentId: replyingId,
         );
         bloc.add(LoadApp());
         if (!overlayContext.mounted) return;
@@ -1975,7 +1980,12 @@ class _HomePageState extends State<HomePage> {
           'user': {'fullName': 'Bạn'},
         });
         controller.clear();
-        setPanelState(() => isSendingComment = false);
+        setPanelState(() {
+          isSendingComment = false;
+          replyingTo = null;
+          replyingMention = null;
+          replyingId = null;
+        });
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (commentsScrollController.hasClients) {
             commentsScrollController.animateTo(
@@ -2046,6 +2056,58 @@ class _HomePageState extends State<HomePage> {
         selection: TextSelection.collapsed(offset: start + emoji.length),
       );
       setPanelState(() {});
+    }
+
+    void replyTo(Json item, StateSetter setPanelState) {
+      final name = item['user']?['fullName']?.toString().trim() ?? 'Bạn';
+      final mention = '@${name.toLowerCase().replaceAll(RegExp(r'\s+'), '.')} ';
+      final remaining =
+          replyingMention != null &&
+              controller.text.startsWith(replyingMention!)
+          ? controller.text.substring(replyingMention!.length)
+          : controller.text;
+      setPanelState(() {
+        replyingTo = name;
+        replyingMention = mention;
+        replyingId = item['id']?.toString();
+      });
+      controller.value = TextEditingValue(
+        text: '$mention$remaining',
+        selection: TextSelection.collapsed(offset: mention.length),
+      );
+      commentFocus.requestFocus();
+    }
+
+    List<Json> threadedComments() {
+      final ids = comments.map((item) => item['id']?.toString()).toSet();
+      final children = <String, List<Json>>{};
+      final roots = <Json>[];
+      for (final item in comments) {
+        final parentId = item['parentId']?.toString();
+        if (parentId == null || !ids.contains(parentId)) {
+          roots.add(item);
+        } else {
+          children.putIfAbsent(parentId, () => []).add(item);
+        }
+      }
+      final ordered = <Json>[];
+      final visited = <String>{};
+      void addBranch(Json item) {
+        final id = item['id']?.toString();
+        if (id == null || !visited.add(id)) return;
+        ordered.add(item);
+        for (final reply in children[id] ?? <Json>[]) {
+          addBranch(reply);
+        }
+      }
+
+      for (final root in roots) {
+        addBranch(root);
+      }
+      for (final item in comments) {
+        addBranch(item);
+      }
+      return ordered;
     }
 
     Widget panel(BuildContext overlayContext) => Padding(
@@ -2127,11 +2189,16 @@ class _HomePageState extends State<HomePage> {
                     )
                   : ListView.builder(
                       controller: commentsScrollController,
-                      itemCount: comments.length,
+                      itemCount: threadedComments().length,
                       itemBuilder: (_, index) {
-                        final item = comments[index];
+                        final item = threadedComments()[index];
                         return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          padding: EdgeInsets.fromLTRB(
+                            item['parentId'] == null ? 0 : 30,
+                            10,
+                            0,
+                            10,
+                          ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -2162,12 +2229,28 @@ class _HomePageState extends State<HomePage> {
                                       ),
                                     ),
                                     const SizedBox(height: 5),
-                                    Text(
-                                      commentAge(item['createdAt']),
-                                      style: TextStyle(
-                                        color: Theme.of(context).hintColor,
-                                        fontSize: 11,
-                                      ),
+                                    Row(
+                                      children: [
+                                        Text(
+                                          commentAge(item['createdAt']),
+                                          style: TextStyle(
+                                            color: Theme.of(context).hintColor,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        InkWell(
+                                          onTap: () =>
+                                              replyTo(item, setPanelState),
+                                          child: const Text(
+                                            'Trả lời',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -2215,6 +2298,39 @@ class _HomePageState extends State<HomePage> {
                       },
                     ),
             ),
+            if (replyingTo != null)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Đang trả lời $replyingTo',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Theme.of(context).hintColor,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Hủy trả lời',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () {
+                      if (replyingMention != null &&
+                          controller.text.startsWith(replyingMention!)) {
+                        controller.text = controller.text.substring(
+                          replyingMention!.length,
+                        );
+                      }
+                      setPanelState(() {
+                        replyingTo = null;
+                        replyingMention = null;
+                        replyingId = null;
+                      });
+                    },
+                    icon: const Icon(Icons.close_rounded, size: 17),
+                  ),
+                ],
+              ),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: ['❤️', '😂', '😍', '🥹', '👏', '🐾']
@@ -2245,6 +2361,7 @@ class _HomePageState extends State<HomePage> {
                 Expanded(
                   child: TextField(
                     controller: controller,
+                    focusNode: commentFocus,
                     minLines: 1,
                     maxLines: 3,
                     textInputAction: TextInputAction.send,
@@ -2312,6 +2429,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ).whenComplete(() {
         controller.dispose();
+        commentFocus.dispose();
         commentsScrollController.dispose();
       });
     } else {
@@ -2327,6 +2445,7 @@ class _HomePageState extends State<HomePage> {
         ),
       ).whenComplete(() {
         controller.dispose();
+        commentFocus.dispose();
         commentsScrollController.dispose();
       });
     }

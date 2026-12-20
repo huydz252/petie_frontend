@@ -113,10 +113,31 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final repo = AppRepository(prefs);
     await repo.updateMedical('v1', {'title': 'Tái khám'});
-    expect((await AppRepository(prefs).load())['medical'][0]['title'], 'Tái khám');
+    expect(
+      (await AppRepository(prefs).load())['medical'][0]['title'],
+      'Tái khám',
+    );
     await repo.deleteMedical('v1');
     expect((await AppRepository(prefs).load())['medical'], isEmpty);
   });
+  test(
+    'comment replies retain their parent after reloading demo data',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final repo = AppRepository(prefs);
+      final parent = await repo.addComment('p1', 'Bình luận gốc');
+      final reply = await repo.addComment(
+        'p1',
+        'Trả lời',
+        parentId: parent['id'],
+      );
+      expect(reply['parentId'], parent['id']);
+      final restored = AppRepository(prefs);
+      final comments = (await restored.load())['posts'][0]['comments'] as List;
+      expect(comments.last['parentId'], parent['id']);
+    },
+  );
   test('demo video attaches to a post and survives reload', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

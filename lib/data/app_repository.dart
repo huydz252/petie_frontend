@@ -300,15 +300,31 @@ class AppRepository implements PetRepository {
   }
 
   @override
-  Future<Json> addComment(String postId, String content) async {
+  Future<Json> addComment(
+    String postId,
+    String content, {
+    String? parentId,
+  }) async {
+    final data = <String, dynamic>{'content': content};
+    if (parentId != null) data['parentId'] = parentId;
     if (!demo) {
       final response = await api.dio.post(
         '/posts/$postId/comments',
-        data: {'content': content},
+        data: data,
       );
       return Json.from(response.data as Map);
     }
-    await create('posts/$postId/comments', {'content': content});
+    if (parentId != null) {
+      final post = (local['posts'] as List).firstWhere(
+        (p) => p['id'] == postId,
+      );
+      if (!(post['comments'] as List).any(
+        (comment) => comment['id'] == parentId,
+      )) {
+        throw Exception('Không tìm thấy bình luận được trả lời');
+      }
+    }
+    await create('posts/$postId/comments', data);
     final post = (local['posts'] as List).firstWhere((p) => p['id'] == postId);
     return Json.from((post['comments'] as List).last as Map);
   }

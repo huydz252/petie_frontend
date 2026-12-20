@@ -6,7 +6,7 @@ abstract class PetRepository {
   Future<void> logout();
   Future<void> create(String resource, Json data);
   Future<void> like(String id);
-  Future<Json> addComment(String postId, String content);
+  Future<Json> addComment(String postId, String content, {String? parentId});
   Future<Json> toggleCommentLike(String postId, String commentId);
   bool isSaved(String id);
   Future<void> toggleSaved(String id);
