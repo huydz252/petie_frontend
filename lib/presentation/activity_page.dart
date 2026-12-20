@@ -10,6 +10,7 @@ class ActivityPage extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>>? onMedicalSelected;
   final ValueChanged<Map<String, dynamic>>? onSosSelected;
   final ValueChanged<Map<String, dynamic>>? onRoomSelected;
+  final ValueChanged<Map<String, dynamic>>? onNotificationSelected;
 
   const ActivityPage({
     super.key,
@@ -17,6 +18,7 @@ class ActivityPage extends StatelessWidget {
     this.onMedicalSelected,
     this.onSosSelected,
     this.onRoomSelected,
+    this.onNotificationSelected,
   });
 
   @override
@@ -30,6 +32,8 @@ class ActivityPage extends StatelessWidget {
         .where((item) => item['status'] == 'MISSING')
         .toList();
     final rooms = state.list('rooms');
+    final notifications = state.list('notifications');
+    final unread = notifications.where((item) => item['readAt'] == null).length;
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -40,8 +44,26 @@ class ActivityPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
         children: [
-          _hero(due.length + alerts.length + rooms.length),
+          _hero(unread),
           const SizedBox(height: 20),
+          if (notifications.isNotEmpty) ...[
+            const _Label('Dành cho bạn'),
+            ...notifications.map(
+              (item) => _activityTile(
+                icon: item['kind'] == 'CHAT_MESSAGE'
+                    ? Icons.chat_bubble_rounded
+                    : Icons.pets_rounded,
+                title: item['title']?.toString() ?? 'Hoạt động mới',
+                subtitle: item['body']?.toString() ?? '',
+                color: item['readAt'] == null ? _coral : Colors.grey,
+                onTap: onNotificationSelected == null
+                    ? null
+                    : () => onNotificationSelected!(
+                        Map<String, dynamic>.from(item),
+                      ),
+              ),
+            ),
+          ],
           if (due.isNotEmpty) ...[
             const _Label('Nhắc lịch sức khỏe'),
             ...due.map(
@@ -86,7 +108,10 @@ class ActivityPage extends StatelessWidget {
               ),
             ),
           ],
-          if (due.isEmpty && alerts.isEmpty && rooms.isEmpty)
+          if (due.isEmpty &&
+              alerts.isEmpty &&
+              rooms.isEmpty &&
+              notifications.isEmpty)
             const Padding(
               padding: EdgeInsets.only(top: 100),
               child: Center(child: Text('Bạn đã xem hết mọi hoạt động.')),
@@ -108,7 +133,7 @@ class ActivityPage extends StatelessWidget {
         const SizedBox(width: 14),
         Expanded(
           child: Text(
-            count == 0 ? 'Mọi thứ đều ổn' : 'Có $count mục cần bạn xem',
+            count == 0 ? 'Bạn đã xem hết thông báo' : 'Có $count thông báo mới',
             style: const TextStyle(
               color: Colors.white,
               fontSize: 20,

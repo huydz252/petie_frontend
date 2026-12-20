@@ -27,6 +27,10 @@ class AppRepository implements PetRepository {
       'profile',
       () => {'fullName': 'Mai Anh', 'avatarUrl': ''},
     );
+    local.putIfAbsent(
+      'notifications',
+      () => jsonDecode(jsonEncode(_seed['notifications'])),
+    );
     if (!demo && prefs.getString('token') != null) _connect();
   }
   @override
@@ -88,7 +92,14 @@ class AppRepository implements PetRepository {
       return jsonDecode(jsonEncode(local)) as Json;
     }
     if (userId == null) {
-      return {'pets': [], 'posts': [], 'sos': [], 'medical': [], 'rooms': []};
+      return {
+        'pets': [],
+        'posts': [],
+        'sos': [],
+        'medical': [],
+        'rooms': [],
+        'notifications': [],
+      };
     }
     final result = await Future.wait([
       api.dio.get('/pets'),
@@ -112,6 +123,14 @@ class AppRepository implements PetRepository {
     } on DioException catch (error) {
       if (error.response?.statusCode != 404) rethrow;
     }
+    List<Json> notifications = [];
+    try {
+      notifications = List<Json>.from(
+        (await api.dio.get('/notifications')).data,
+      );
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 404) rethrow;
+    }
     for (final log in List<Json>.from(result[3].data)) {
       await Notifications.remind(log);
     }
@@ -123,6 +142,7 @@ class AppRepository implements PetRepository {
       'sos': result[2].data,
       'medical': result[3].data,
       'rooms': result[4].data,
+      'notifications': notifications,
       'profile': result[5].data,
     };
   }
@@ -438,6 +458,20 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<void> markNotificationRead(String id) async {
+    if (!demo) {
+      await api.dio.put('/notifications/$id/read');
+      return;
+    }
+    for (final notification in List<Json>.from(local['notifications'] ?? [])) {
+      if (notification['id'] == id) {
+        notification['readAt'] = DateTime.now().toIso8601String();
+      }
+    }
+    await _save();
+  }
+
+  @override
   Future<void> sendMessage(
     String roomId,
     String content, {
@@ -547,6 +581,16 @@ final Json _seed = {
       'id': 'r1',
       'name': 'Cộng đồng cứu hộ',
       'lastMessage': 'Cùng giúp các bé về nhà nhé!',
+    },
+  ],
+  'notifications': [
+    {
+      'id': 'demo-message-1',
+      'kind': 'CHAT_MESSAGE',
+      'title': 'Bạn có tin nhắn mới',
+      'body': 'Cùng giúp các bé về nhà nhé!',
+      'referenceId': 'r1',
+      'readAt': null,
     },
   ],
   'messages': {

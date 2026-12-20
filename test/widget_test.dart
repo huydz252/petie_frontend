@@ -132,6 +132,17 @@ void main() {
     final restored = AppRepository(prefs);
     expect((await restored.load())['rooms'][0]['unreadCount'], 0);
   });
+  test('reading a demo notification persists across launches', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    expect((await repo.load())['notifications'][0]['readAt'], isNull);
+    await repo.markNotificationRead('demo-message-1');
+    expect(
+      (await AppRepository(prefs).load())['notifications'][0]['readAt'],
+      isNotNull,
+    );
+  });
   test('medical records can be edited and deleted in demo mode', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

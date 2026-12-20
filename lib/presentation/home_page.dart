@@ -492,6 +492,46 @@ class _HomePageState extends State<HomePage> {
 
   Widget _activityView(AppState state, {required bool inline}) => ActivityPage(
     state: state,
+    onNotificationSelected: (item) {
+      final id = item['id']?.toString();
+      if (id != null && item['readAt'] == null) {
+        bloc.add(Mutate((repository) => repository.markNotificationRead(id)));
+      }
+      final referenceId = item['referenceId']?.toString();
+      if (item['kind'] == 'CHAT_MESSAGE') {
+        final rooms = state
+            .list('rooms')
+            .where((room) => room['id'] == referenceId);
+        if (rooms.isNotEmpty) {
+          final room = rooms.first;
+          if (inline) {
+            setState(() {
+              selectedRoom = room;
+              tab = 4;
+            });
+          } else {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    ChatPage(repository: bloc.repository, room: room),
+              ),
+            );
+          }
+        }
+      } else if (item['kind'] == 'SOS_SIGHTING') {
+        if (!inline) Navigator.pop(context);
+        setState(() => tab = 2);
+        final sos = state
+            .list('sos')
+            .where((alert) => alert['id'] == referenceId);
+        if (sos.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _sosDetail(sos.first);
+          });
+        }
+      }
+    },
     onMedicalSelected: (item) {
       if (!inline) Navigator.pop(context);
       setState(() {

@@ -24,6 +24,7 @@ abstract class PetRepository {
   Future<List<Json>> sightings(String sosId);
   Future<List<Json>> messages(String roomId);
   Future<void> markRoomRead(String roomId);
+  Future<void> markNotificationRead(String id);
   Future<void> sendMessage(String roomId, String content, {String? mediaUrl});
   Stream<Json> get events;
   bool get demo;
