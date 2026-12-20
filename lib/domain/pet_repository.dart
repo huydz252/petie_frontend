@@ -28,6 +28,7 @@ abstract class PetRepository {
   Future<Json> search(String query, {int page = 1});
   Future<Json> publicProfile(String userId);
   Future<List<Json>> messages(String roomId);
+  Future<Json> startChat(String userId);
   Future<void> markRoomRead(String roomId);
   Future<void> markNotificationRead(String id);
   Future<void> sendMessage(String roomId, String content, {String? mediaUrl});

@@ -538,6 +538,16 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<Json> startChat(String otherId) async {
+    if (!demo) {
+      return Json.from(
+        (await api.dio.post('/chat/rooms', data: {'userId': otherId})).data,
+      );
+    }
+    return {'id': 'r1', 'name': 'Cộng đồng cứu hộ'};
+  }
+
+  @override
   Future<void> markRoomRead(String roomId) async {
     if (!demo) {
       await api.dio.put('/chat/rooms/$roomId/read');

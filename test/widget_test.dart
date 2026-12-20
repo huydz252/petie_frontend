@@ -166,6 +166,19 @@ void main() {
     final restored = AppRepository(prefs);
     expect((await restored.load())['rooms'][0]['unreadCount'], 0);
   });
+  test('starting a chat returns the room to open immediately', () async {
+    SharedPreferences.setMockInitialValues({'userId': 'user-1'});
+    final prefs = await SharedPreferences.getInstance();
+    final requests = <String>[];
+    final repo = AppRepository(prefs, demo: false);
+    repo.api.dio.httpClientAdapter = _RecordingAdapter(
+      requests,
+      response: '{"id":"room-1"}',
+    );
+    expect((await repo.startChat('reporter-1'))['id'], 'room-1');
+    expect(requests, ['POST /api/v1/chat/rooms']);
+    expect((await AppRepository(prefs).startChat('reporter-1'))['id'], 'r1');
+  });
   test('reading a demo notification persists across launches', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -357,7 +370,8 @@ void main() {
 
 class _RecordingAdapter implements HttpClientAdapter {
   final List<String> requests;
-  _RecordingAdapter(this.requests);
+  final String response;
+  _RecordingAdapter(this.requests, {this.response = '{"saved":true}'});
 
   @override
   Future<ResponseBody> fetch(
@@ -367,7 +381,7 @@ class _RecordingAdapter implements HttpClientAdapter {
   ) async {
     requests.add('${options.method} ${options.uri.path}');
     return ResponseBody.fromString(
-      '{"saved":true}',
+      response,
       200,
       headers: {
         Headers.contentTypeHeader: ['application/json'],

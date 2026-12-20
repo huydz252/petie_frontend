@@ -1744,16 +1744,20 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
-  Future<void> _startChat(String otherId) async {
-    if (bloc.repository.demo) {
-      _chat({'id': 'r1', 'name': 'Cứu hộ Petie'});
-      return;
-    }
+  Future<void> _startChat(String otherId, {String? name}) async {
     try {
-      await bloc.repository.create('chat/rooms', {'userId': otherId});
+      final room = await bloc.repository.startChat(otherId);
       if (!mounted) return;
+      room.putIfAbsent('name', () => name ?? 'Trò chuyện');
       bloc.add(LoadApp());
-      setState(() => tab = 4);
+      if (_desktopWeb) {
+        setState(() {
+          selectedRoom = room;
+          tab = 4;
+        });
+      } else {
+        _chat(room);
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -1845,7 +1849,10 @@ class _HomePageState extends State<HomePage> {
                         TextButton.icon(
                           onPressed: () {
                             Navigator.pop(dialogContext);
-                            _startChat(report['reporterId'].toString());
+                            _startChat(
+                              report['reporterId'].toString(),
+                              name: report['reporter']?['fullName']?.toString(),
+                            );
                           },
                           icon: const Icon(Icons.chat_bubble_outline),
                           label: const Text('Nhắn người báo đã thấy'),
@@ -1879,10 +1886,11 @@ class _HomePageState extends State<HomePage> {
     if (kIsWeb && MediaQuery.sizeOf(context).width >= 900) {
       final active = selectedRoom == null
           ? s.list('rooms').firstOrNull
-          : s
-                .list('rooms')
-                .where((room) => room['id'] == selectedRoom!['id'])
-                .firstOrNull;
+          : (s
+                    .list('rooms')
+                    .where((room) => room['id'] == selectedRoom!['id'])
+                    .firstOrNull ??
+                selectedRoom);
       return Row(
         children: [
           SizedBox(
