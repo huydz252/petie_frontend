@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -28,9 +29,66 @@ class _ExplorePageState extends State<ExplorePage> {
   final searchController = TextEditingController();
   String query = '';
   String species = 'ALL';
+  Timer? _searchDebounce;
+  Json? _remoteResults;
+  String? _searchError;
+  bool _searchLoading = false;
+  int _requestSerial = 0;
+  int _searchPage = 1;
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _requestSerial++;
+    setState(() {
+      query = value;
+      _remoteResults = null;
+      _searchError = null;
+      _searchLoading = false;
+      _searchPage = 1;
+    });
+    if (widget.repository?.demo != false || value.trim().length < 2) return;
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 300),
+      () => _searchRemote(value.trim()),
+    );
+  }
+
+  Future<void> _searchRemote(String value, {int page = 1}) async {
+    final serial = ++_requestSerial;
+    setState(() {
+      _searchLoading = true;
+      _searchError = null;
+    });
+    try {
+      final result = await widget.repository!.search(value, page: page);
+      if (!mounted || serial != _requestSerial) return;
+      setState(() {
+        if (page > 1 && _remoteResults != null) {
+          result['users'] = [
+            ...List<Json>.from(_remoteResults!['users']),
+            ...List<Json>.from(result['users']),
+          ];
+          result['posts'] = [
+            ...List<Json>.from(_remoteResults!['posts']),
+            ...List<Json>.from(result['posts']),
+          ];
+        }
+        _remoteResults = result;
+        _searchPage = page;
+        _searchLoading = false;
+      });
+    } catch (_) {
+      if (!mounted || serial != _requestSerial) return;
+      setState(() {
+        _searchError = 'Không tìm kiếm được. Vui lòng thử lại.';
+        _searchLoading = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     searchController.dispose();
     super.dispose();
   }
@@ -38,7 +96,10 @@ class _ExplorePageState extends State<ExplorePage> {
   @override
   Widget build(BuildContext context) {
     final normalized = query.trim().toLowerCase();
-    final posts = widget.state.list('posts').where((post) {
+    final sourcePosts = _remoteResults == null
+        ? widget.state.list('posts')
+        : List<Json>.from(_remoteResults!['posts']);
+    final posts = sourcePosts.where((post) {
       final taggedPets = post['taggedPets'] as List? ?? [];
       final tags = taggedPets.map((tag) => tag['pet']?['species']).toList();
       final matchesSpecies =
@@ -77,8 +138,18 @@ class _ExplorePageState extends State<ExplorePage> {
       authorPosts.putIfAbsent(key, () => []).add(post);
     }
     final accounts = normalized.isEmpty
-        ? <List<Json>>[]
-        : authorPosts.values.take(5).toList();
+        ? <Json>[]
+        : _remoteResults == null
+        ? authorPosts.values
+              .take(5)
+              .map(
+                (authored) => {
+                  ...Json.from(authored.first['author'] as Map),
+                  'postCount': authored.length,
+                },
+              )
+              .toList()
+        : List<Json>.from(_remoteResults!['users']);
 
     return Scaffold(
       appBar: AppBar(
@@ -97,7 +168,7 @@ class _ExplorePageState extends State<ExplorePage> {
                 controller: searchController,
                 autofocus: true,
                 textInputAction: TextInputAction.search,
-                onChanged: (value) => setState(() => query = value),
+                onChanged: _onSearchChanged,
                 onSubmitted: (_) => FocusScope.of(context).unfocus(),
                 decoration: InputDecoration(
                   hintText: 'Tìm thú cưng, bài viết hoặc người dùng',
@@ -109,7 +180,7 @@ class _ExplorePageState extends State<ExplorePage> {
                           icon: const Icon(Icons.close_rounded),
                           onPressed: () {
                             searchController.clear();
-                            setState(() => query = '');
+                            _onSearchChanged('');
                           },
                         ),
                 ),
@@ -140,29 +211,44 @@ class _ExplorePageState extends State<ExplorePage> {
                 ),
               ),
               const SizedBox(height: 22),
+              if (_searchLoading) const LinearProgressIndicator(),
+              if (_searchError != null)
+                Text(
+                  _searchError!,
+                  style: const TextStyle(color: Colors.redAccent),
+                ),
               if (accounts.isNotEmpty) ...[
                 const Text(
                   'Tài khoản',
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 8),
-                for (final authored in accounts)
+                for (final account in accounts)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: CircleAvatar(
                       radius: 22,
-                      child: ClipOval(
-                        child: _photo(authored.first['author']?['avatarUrl']),
-                      ),
+                      child: ClipOval(child: _photo(account['avatarUrl'])),
                     ),
                     title: Text(
-                      authored.first['author']?['fullName']?.toString() ??
-                          'Bạn',
+                      account['fullName']?.toString() ?? 'Bạn',
                       style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
-                    subtitle: Text('${authored.length} bài viết'),
+                    subtitle: account['postCount'] == null
+                        ? null
+                        : Text('${account['postCount']} bài viết'),
                     trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => _showAuthor(authored),
+                    onTap: () => _showAccount(
+                      account,
+                      posts.where((post) {
+                        final id = account['id'];
+                        final author = post['author'] as Map?;
+                        if (id == null) {
+                          return author?['fullName'] == account['fullName'];
+                        }
+                        return author?['id'] == id;
+                      }).toList(),
+                    ),
                   ),
                 const SizedBox(height: 18),
               ],
@@ -269,6 +355,21 @@ class _ExplorePageState extends State<ExplorePage> {
                     );
                   },
                 ),
+              if (_remoteResults != null &&
+                  (_remoteResults!['hasMoreUsers'] == true ||
+                      _remoteResults!['hasMorePosts'] == true))
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: OutlinedButton(
+                    onPressed: _searchLoading
+                        ? null
+                        : () => _searchRemote(
+                            query.trim(),
+                            page: _searchPage + 1,
+                          ),
+                    child: const Text('Xem thêm kết quả'),
+                  ),
+                ),
             ],
           ),
         ),
@@ -276,9 +377,33 @@ class _ExplorePageState extends State<ExplorePage> {
     );
   }
 
-  void _showAuthor(List<Json> posts) {
-    final author = posts.first['author'] as Map? ?? const {};
+  Future<void> _showAccount(Json author, List<Json> posts) async {
     final repository = widget.repository;
+    final accountId = author['id']?.toString();
+    if (repository?.demo == false && accountId != null) {
+      try {
+        final profile = await repository!.publicProfile(accountId);
+        author = profile;
+        posts = List<Json>.from(profile['posts'] ?? [])
+            .map(
+              (post) => {
+                ...post,
+                'author': {
+                  'id': profile['id'],
+                  'fullName': profile['fullName'],
+                  'avatarUrl': profile['avatarUrl'],
+                },
+              },
+            )
+            .toList();
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không tải được hồ sơ đầy đủ.')),
+        );
+      }
+    }
+    if (!mounted) return;
     final authorId =
         author['id']?.toString() ??
         (repository?.demo == true ? 'demo:${author['fullName']}' : null);
@@ -318,7 +443,9 @@ class _ExplorePageState extends State<ExplorePage> {
                               fontWeight: FontWeight.w900,
                             ),
                           ),
-                          Text('${posts.length} bài viết'),
+                          Text(
+                            '${author['postCount'] ?? posts.length} bài viết',
+                          ),
                         ],
                       ),
                     ),

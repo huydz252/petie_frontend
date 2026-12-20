@@ -102,6 +102,35 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<Json> search(String query, {int page = 1}) async {
+    if (demo) {
+      return {
+        'users': [],
+        'posts': [],
+        'hasMoreUsers': false,
+        'hasMorePosts': false,
+      };
+    }
+    return Json.from(
+      (await api.dio.get(
+        '/search',
+        queryParameters: {'q': query, 'page': page, 'limit': 12},
+      )).data,
+    );
+  }
+
+  @override
+  Future<Json> publicProfile(String targetId) async {
+    if (!demo) {
+      return Json.from((await api.dio.get('/users/$targetId/profile')).data);
+    }
+    final posts = List<Json>.from(local['posts'] ?? [])
+        .where((post) => post['author']?['id'] == targetId)
+        .toList();
+    return {'id': targetId, 'posts': posts, 'postCount': posts.length};
+  }
+
+  @override
   Future<void> toggleSaved(String id) async {
     if (!demo) {
       final saved = _savedIds.contains(id);

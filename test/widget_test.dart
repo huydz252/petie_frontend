@@ -51,6 +51,32 @@ void main() {
     expect(find.text('Đang theo dõi'), findsOneWidget);
     expect((await AppRepository(prefs).followState('u1'))['isFollowing'], true);
   });
+  testWidgets('server search finds an account outside the loaded feed', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'userId': 'viewer'});
+    final prefs = await SharedPreferences.getInstance();
+    final repository = AppRepository(prefs, demo: false);
+    final adapter = _SearchAdapter();
+    repository.api.dio.httpClientAdapter = adapter;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ExplorePage(
+          state: const AppState(data: {'posts': [], 'pets': []}),
+          repository: repository,
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'Luna');
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(find.text('Luna Cloud'), findsOneWidget);
+    expect(adapter.queries, ['Luna']);
+    await tester.tap(find.text('Luna Cloud'));
+    await tester.pumpAndSettle();
+    expect(find.text('4 bài viết'), findsOneWidget);
+    expect(find.text('Theo dõi'), findsOneWidget);
+  });
   testWidgets('CARTO map opens a lost pet from its marker', (tester) async {
     var opened = false;
     await tester.pumpWidget(
@@ -342,6 +368,37 @@ class _RecordingAdapter implements HttpClientAdapter {
     requests.add('${options.method} ${options.uri.path}');
     return ResponseBody.fromString(
       '{"saved":true}',
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _SearchAdapter implements HttpClientAdapter {
+  final queries = <String>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    String body;
+    if (options.uri.path == '/api/v1/search') {
+      queries.add(options.uri.queryParameters['q'] ?? '');
+      body = '{"users":[{"id":"remote-user","fullName":"Luna Cloud","avatarUrl":null}],"posts":[],"hasMoreUsers":false,"hasMorePosts":false}';
+    } else if (options.uri.path == '/api/v1/users/remote-user/profile') {
+      body = '{"id":"remote-user","fullName":"Luna Cloud","avatarUrl":null,"posts":[],"postCount":4}';
+    } else {
+      body = '{"followerCount":0,"followingCount":0,"isFollowing":false}';
+    }
+    return ResponseBody.fromString(
+      body,
       200,
       headers: {
         Headers.contentTypeHeader: ['application/json'],
