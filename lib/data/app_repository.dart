@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:dio/dio.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import '../core/api_client.dart';
@@ -14,6 +15,7 @@ class AppRepository implements PetRepository {
   final SharedPreferences prefs;
   final ApiClient api;
   final _events = StreamController<Json>.broadcast();
+  final Set<String> _savedIds = {};
   io.Socket? socket;
   @override
   final bool demo;
@@ -56,11 +58,23 @@ class AppRepository implements PetRepository {
   String get _savedKey => 'savedPosts:${demo ? 'demo' : userId}';
 
   @override
-  bool isSaved(String id) =>
-      (prefs.getStringList(_savedKey) ?? []).contains(id);
+  bool isSaved(String id) => demo
+      ? (prefs.getStringList(_savedKey) ?? []).contains(id)
+      : _savedIds.contains(id);
 
   @override
   Future<void> toggleSaved(String id) async {
+    if (!demo) {
+      final saved = _savedIds.contains(id);
+      if (saved) {
+        await api.dio.delete('/posts/$id/save');
+        _savedIds.remove(id);
+      } else {
+        await api.dio.put('/posts/$id/save');
+        _savedIds.add(id);
+      }
+      return;
+    }
     final ids = (prefs.getStringList(_savedKey) ?? []).toSet();
     if (!ids.remove(id)) ids.add(id);
     if (!await prefs.setStringList(_savedKey, ids.toList())) {
@@ -91,6 +105,13 @@ class AppRepository implements PetRepository {
       api.dio.get('/chat/rooms'),
       api.dio.get('/users/me'),
     ]);
+    _savedIds.clear();
+    try {
+      final saved = await api.dio.get('/posts/saved');
+      _savedIds.addAll(List<String>.from(saved.data));
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 404) rethrow;
+    }
     for (final log in List<Json>.from(result[3].data)) {
       await Notifications.remind(log);
     }
@@ -121,6 +142,7 @@ class AppRepository implements PetRepository {
   @override
   Future<void> logout() async {
     socket?.dispose();
+    _savedIds.clear();
     await prefs.remove('token');
     await prefs.remove('userId');
     await prefs.remove('refreshToken');

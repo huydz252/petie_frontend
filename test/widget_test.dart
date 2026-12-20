@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:petie/main.dart';
@@ -99,6 +104,25 @@ void main() {
     await savedRepo.toggleSaved('p1');
     expect(AppRepository(savedPrefs).isSaved('p1'), false);
   });
+  test(
+    'production saved posts use the API rather than device storage',
+    () async {
+      SharedPreferences.setMockInitialValues({'userId': 'user-1'});
+      final prefs = await SharedPreferences.getInstance();
+      final requests = <String>[];
+      final repository = AppRepository(prefs, demo: false);
+      repository.api.dio.httpClientAdapter = _RecordingAdapter(requests);
+      await repository.toggleSaved('post-1');
+      expect(repository.isSaved('post-1'), true);
+      await repository.toggleSaved('post-1');
+      expect(repository.isSaved('post-1'), false);
+      expect(requests, [
+        'PUT /api/v1/posts/post-1/save',
+        'DELETE /api/v1/posts/post-1/save',
+      ]);
+      expect(prefs.getStringList('savedPosts:user-1'), isNull);
+    },
+  );
   test('opening a demo chat clears and persists its unread count', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -266,4 +290,28 @@ void main() {
     await tester.pump();
     expect(find.text('Cộng đồng cứu hộ'), findsOneWidget);
   });
+}
+
+class _RecordingAdapter implements HttpClientAdapter {
+  final List<String> requests;
+  _RecordingAdapter(this.requests);
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add('${options.method} ${options.uri.path}');
+    return ResponseBody.fromString(
+      '{"saved":true}',
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
