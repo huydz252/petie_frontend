@@ -65,6 +65,7 @@ class _HomePageState extends State<HomePage> {
       final compactToolbar = screenWidth < 600;
       final desktopWeb = kIsWeb && screenWidth >= 900;
       final unreadMessages = _unreadTotal(state);
+      final unreadNotifications = _unreadNotifications(state);
       return Scaffold(
         appBar: desktopWeb
             ? null
@@ -137,12 +138,18 @@ class _HomePageState extends State<HomePage> {
                         }
                       },
                       itemBuilder: (context) => [
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'activity',
                           child: ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading: Icon(Icons.notifications_none_rounded),
-                            title: Text('Hoạt động'),
+                            leading: const Icon(
+                              Icons.notifications_none_rounded,
+                            ),
+                            title: Text(
+                              unreadNotifications == 0
+                                  ? 'Hoạt động'
+                                  : 'Hoạt động ($unreadNotifications)',
+                            ),
                           ),
                         ),
                         const PopupMenuItem(
@@ -176,7 +183,15 @@ class _HomePageState extends State<HomePage> {
                     IconButton(
                       tooltip: 'Hoạt động',
                       onPressed: () => _openActivity(state),
-                      icon: const Icon(Icons.notifications_none_rounded),
+                      icon: Badge(
+                        isLabelVisible: unreadNotifications > 0,
+                        label: Text(
+                          unreadNotifications > 99
+                              ? '99+'
+                              : '$unreadNotifications',
+                        ),
+                        child: const Icon(Icons.notifications_none_rounded),
+                      ),
                     ),
                     IconButton(
                       tooltip: 'Khám phá',
@@ -397,13 +412,20 @@ class _HomePageState extends State<HomePage> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  leading: entry.$2 == 'Tin nhắn'
+                  leading: entry.$2 == 'Tin nhắn' || entry.$2 == 'Hoạt động'
                       ? Badge(
-                          isLabelVisible: _unreadTotal(state) > 0,
+                          isLabelVisible:
+                              (entry.$2 == 'Tin nhắn'
+                                  ? _unreadTotal(state)
+                                  : _unreadNotifications(state)) >
+                              0,
                           label: Text(
-                            _unreadTotal(state) > 99
+                            (entry.$2 == 'Tin nhắn'
+                                        ? _unreadTotal(state)
+                                        : _unreadNotifications(state)) >
+                                    99
                                 ? '99+'
-                                : '${_unreadTotal(state)}',
+                                : '${entry.$2 == 'Tin nhắn' ? _unreadTotal(state) : _unreadNotifications(state)}',
                           ),
                           child: Icon(entry.$1, size: 25),
                         )
@@ -1990,6 +2012,11 @@ class _HomePageState extends State<HomePage> {
         0,
         (total, room) => total + ((room['unreadCount'] as num?)?.toInt() ?? 0),
       );
+
+  int _unreadNotifications(AppState state) => state
+      .list('notifications')
+      .where((item) => item['readAt'] == null)
+      .length;
 
   Widget _roomSearchField() => TextField(
     controller: roomSearchController,
