@@ -1958,6 +1958,26 @@ class _HomePageState extends State<HomePage> {
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => _sosDetail(a),
                   ),
+                  if (_isStaleSos(a))
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline_rounded,
+                            size: 16,
+                            color: coral,
+                          ),
+                          SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Tin đã đăng lâu — hãy nhắn chủ xác nhận trước khi đi tìm.',
+                              style: TextStyle(fontSize: 12, color: coral),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
                     child: Wrap(
@@ -2091,6 +2111,12 @@ class _HomePageState extends State<HomePage> {
       DateTime.tryParse(alert['createdAt']?.toString() ?? '') ??
       DateTime.fromMillisecondsSinceEpoch(0);
 
+  bool _isStaleSos(Json alert) {
+    final createdAt = DateTime.tryParse(alert['createdAt']?.toString() ?? '');
+    return createdAt != null &&
+        DateTime.now().difference(createdAt.toLocal()).inDays >= 30;
+  }
+
   String _sosAge(dynamic value) {
     final createdAt = DateTime.tryParse(value?.toString() ?? '');
     if (createdAt == null) return '';
@@ -2156,6 +2182,13 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 12),
           Text(a['lastSeenAddress']?.toString() ?? 'Chưa có địa chỉ chi tiết'),
           Text('Hậu tạ: ${a['rewardAmount'] ?? 0} đ'),
+          if (_isStaleSos(a)) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'Báo cáo đã đăng từ lâu. Hãy nhắn chủ để xác nhận bé vẫn đang được tìm trước khi di chuyển.',
+              style: TextStyle(color: coral),
+            ),
+          ],
           const SizedBox(height: 12),
           const Text('Liên hệ qua chat để giữ kín thông tin cá nhân.'),
           const SizedBox(height: 20),
