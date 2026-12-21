@@ -2225,6 +2225,11 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _location() async {
     try {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đang cập nhật vị trí cho danh sách SOS…'),
+        ),
+      );
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
@@ -2233,7 +2238,7 @@ class _HomePageState extends State<HomePage> {
           permission == LocationPermission.deniedForever) {
         throw Exception('Bạn chưa cấp quyền vị trí');
       }
-      final p = await Geolocator.getCurrentPosition();
+      final p = await _getSosPosition();
       await bloc.repository.updateLocation(p.latitude, p.longitude);
       bloc.add(LoadApp());
       if (mounted) {
@@ -2245,8 +2250,9 @@ class _HomePageState extends State<HomePage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+        );
       }
     }
   }
