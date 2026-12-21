@@ -1829,7 +1829,8 @@ class _HomePageState extends State<HomePage> {
         .toList();
     final query = sosQuery.trim().toLowerCase();
     final alerts = allAlerts.where((a) {
-      if (sosRewardOnly && ((a['rewardAmount'] as num?)?.toDouble() ?? 0) <= 0) {
+      if (sosRewardOnly &&
+          ((a['rewardAmount'] as num?)?.toDouble() ?? 0) <= 0) {
         return false;
       }
       if (query.isEmpty) return true;
@@ -1896,26 +1897,69 @@ class _HomePageState extends State<HomePage> {
         ...alerts.map(
           (a) => Card(
             margin: const EdgeInsets.only(bottom: 12),
-            child: ListTile(
-              contentPadding: const EdgeInsets.all(16),
-              leading: CircleAvatar(
-                radius: 26,
-                backgroundColor: coral,
-                backgroundImage: (a['pet']?['avatarUrl'] as String?)
-                    ?.isNotEmpty == true
-                    ? NetworkImage(publicMediaUrl(a['pet']['avatarUrl']))
-                    : null,
-                child: (a['pet']?['avatarUrl'] as String?)?.isNotEmpty == true
-                    ? null
-                    : const Icon(Icons.pets, color: Colors.white),
-              ),
-              title: Text(
-                '${a['pet']?['name'] ?? 'Bé'} • Đang thất lạc',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: Text(a['lastSeenAddress']),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _sosDetail(a),
+            child: Column(
+              children: [
+                ListTile(
+                  contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  leading: CircleAvatar(
+                    radius: 26,
+                    backgroundColor: coral,
+                    backgroundImage:
+                        (a['pet']?['avatarUrl'] as String?)?.isNotEmpty == true
+                        ? NetworkImage(publicMediaUrl(a['pet']['avatarUrl']))
+                        : null,
+                    child:
+                        (a['pet']?['avatarUrl'] as String?)?.isNotEmpty == true
+                        ? null
+                        : const Icon(Icons.pets, color: Colors.white),
+                  ),
+                  title: Text(
+                    '${a['pet']?['name'] ?? 'Bé'} • Đang thất lạc',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Text(
+                      a['lastSeenAddress']?.toString().trim().isNotEmpty == true
+                          ? a['lastSeenAddress'].toString()
+                          : 'Chủ chưa thêm địa chỉ chi tiết',
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _sosDetail(a),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
+                  child: Row(
+                    children: [
+                      if (((a['rewardAmount'] as num?)?.toDouble() ?? 0) > 0)
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          avatar: const Icon(
+                            Icons.volunteer_activism_rounded,
+                            size: 16,
+                          ),
+                          label: Text(
+                            'Hậu tạ ${a['rewardAmount']} đ',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        )
+                      else
+                        const Text(
+                          'Cần cộng đồng giúp tìm',
+                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                        ),
+                      const Spacer(),
+                      if (a['authorId'] != bloc.repository.userId)
+                        TextButton.icon(
+                          onPressed: () => _reportSighting(a),
+                          icon: const Icon(Icons.visibility_outlined, size: 18),
+                          label: const Text('Đã thấy bé'),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1972,6 +2016,30 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 12),
           const Text('Liên hệ qua chat để giữ kín thông tin cá nhân.'),
           const SizedBox(height: 20),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final petName = a['pet']?['name'] ?? 'bé';
+              final address = a['lastSeenAddress'] ?? 'Chưa có địa chỉ';
+              final reward = (a['rewardAmount'] as num?)?.toDouble() ?? 0;
+              await Clipboard.setData(
+                ClipboardData(
+                  text: [
+                    'Petie • Đang tìm $petName',
+                    'Khu vực nhìn thấy: $address',
+                    if (reward > 0) 'Hậu tạ: ${a['rewardAmount']} đ',
+                    'Mở Petie để liên hệ người đăng và gửi tin báo.',
+                  ].join('\n'),
+                ),
+              );
+              if (!ctx.mounted) return;
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                const SnackBar(content: Text('Đã sao chép tin tìm thú cưng.')),
+              );
+            },
+            icon: const Icon(Icons.copy_rounded),
+            label: const Text('Sao chép tin tìm bé'),
+          ),
+          const SizedBox(height: 8),
           if (a['authorId'] != bloc.repository.userId)
             FilledButton.icon(
               onPressed: () async {
