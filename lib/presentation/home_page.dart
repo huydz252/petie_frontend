@@ -32,6 +32,50 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
+class _PrivateMedicalImage extends StatefulWidget {
+  const _PrivateMedicalImage({required this.repository, required this.url});
+
+  final PetRepository repository;
+  final String url;
+
+  @override
+  State<_PrivateMedicalImage> createState() => _PrivateMedicalImageState();
+}
+
+class _PrivateMedicalImageState extends State<_PrivateMedicalImage> {
+  late Future<Uint8List> image;
+
+  @override
+  void initState() {
+    super.initState();
+    image = widget.repository.readMedicalAttachment(widget.url);
+  }
+
+  @override
+  void didUpdateWidget(covariant _PrivateMedicalImage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url ||
+        oldWidget.repository != widget.repository) {
+      image = widget.repository.readMedicalAttachment(widget.url);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Uint8List>(
+    future: image,
+    builder: (context, snapshot) {
+      if (snapshot.hasData) {
+        return Image.memory(snapshot.data!, fit: BoxFit.cover);
+      }
+      return Center(
+        child: snapshot.hasError
+            ? const Icon(Icons.broken_image_outlined)
+            : const CircularProgressIndicator(strokeWidth: 2),
+      );
+    },
+  );
+}
+
 class _HomePageState extends State<HomePage> {
   int tab = 0;
   bool sidebarExpanded = true;
@@ -1535,7 +1579,14 @@ class _HomePageState extends State<HomePage> {
                                 child: SizedBox(
                                   height: 96,
                                   width: 96,
-                                  child: _photo(m['attachmentUrls'][0], 96),
+                                  child:
+                                      (m['attachmentUrls'][0] as String)
+                                          .contains('/api/v1/media/private/')
+                                      ? _PrivateMedicalImage(
+                                          repository: bloc.repository,
+                                          url: m['attachmentUrls'][0] as String,
+                                        )
+                                      : _photo(m['attachmentUrls'][0], 96),
                                 ),
                               ),
                             ],
@@ -3425,11 +3476,17 @@ class _HomePageState extends State<HomePage> {
                                             imageQuality: 85,
                                           );
                                       if (image == null) return;
-                                      final url = await bloc.repository
-                                          .uploadImage(
-                                            await image.readAsBytes(),
-                                            'jpeg',
-                                          );
+                                      final bytes = await image.readAsBytes();
+                                      final url = e.key == 'attachmentUrl'
+                                          ? await bloc.repository
+                                                .uploadMedicalAttachment(
+                                                  bytes,
+                                                  'jpeg',
+                                                )
+                                          : await bloc.repository.uploadImage(
+                                              bytes,
+                                              'jpeg',
+                                            );
                                       controllers[e.key]!.text = url;
                                     } catch (error) {
                                       if (mounted) {

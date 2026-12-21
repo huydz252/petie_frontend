@@ -3,6 +3,7 @@ import '../core/notifications_web.dart'
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dio/dio.dart';
@@ -514,6 +515,39 @@ class AppRepository implements PetRepository {
       data: {'content': base64Encode(bytes), 'extension': extension},
     );
     return result.data['url'] as String;
+  }
+
+  @override
+  Future<String> uploadMedicalAttachment(
+    List<int> bytes,
+    String extension,
+  ) async {
+    if (bytes.length > 4 * 1024 * 1024) throw Exception('Ảnh cần nhỏ hơn 4 MB');
+    if (demo) return 'data:image/$extension;base64,${base64Encode(bytes)}';
+    final result = await api.dio.post(
+      '/media/private',
+      data: {'content': base64Encode(bytes), 'extension': extension},
+    );
+    return result.data['url'] as String;
+  }
+
+  @override
+  Future<Uint8List> readMedicalAttachment(String url) async {
+    if (url.startsWith('data:image/')) {
+      return base64Decode(url.split(',').last);
+    }
+    final uri = Uri.parse(url);
+    final match = RegExp(
+      r'^/api/v1/media/private/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.(?:jpg|png|webp))$',
+    ).firstMatch(uri.path);
+    if (match == null || uri.hasQuery || uri.hasFragment) {
+      throw const FormatException('Đường dẫn ảnh y tế không hợp lệ');
+    }
+    final response = await api.dio.get<List<int>>(
+      '/media/private/${match.group(1)}',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(response.data!);
   }
 
   @override

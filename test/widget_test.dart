@@ -132,6 +132,43 @@ void main() {
     expect((await restored.messages('r1')).last['content'], 'Xin chào');
     expect(data['profile']['avatarUrl'], avatarUrl);
   });
+  test('medical attachment uses authenticated private media routes', () async {
+    SharedPreferences.setMockInitialValues({'token': 'test-token'});
+    final prefs = await SharedPreferences.getInstance();
+    final repository = AppRepository(prefs, demo: false);
+    final adapter = _MedicalAdapter();
+    repository.api.dio.httpClientAdapter = adapter;
+    final url = await repository.uploadMedicalAttachment([
+      255,
+      216,
+      255,
+      0,
+    ], 'jpeg');
+    expect(url, contains('/api/v1/media/private/'));
+    expect(await repository.readMedicalAttachment(url), [255, 216, 255, 0]);
+    expect(adapter.requests, [
+      'POST /api/v1/media/private',
+      'GET /api/v1/media/private/12345678-1234-4123-8123-123456789abc.jpg',
+    ]);
+    expect(adapter.authHeaders, ['Bearer test-token', 'Bearer test-token']);
+    expect(
+      () => repository.readMedicalAttachment(
+        'https://other.invalid/medical/photo.jpg',
+      ),
+      throwsFormatException,
+    );
+  });
+  test('demo medical image can be read without an HTTP request', () async {
+    SharedPreferences.setMockInitialValues({});
+    final repository = AppRepository(await SharedPreferences.getInstance());
+    final url = await repository.uploadMedicalAttachment([
+      255,
+      216,
+      255,
+      0,
+    ], 'jpeg');
+    expect(await repository.readMedicalAttachment(url), [255, 216, 255, 0]);
+  });
   test('saved posts persist and are isolated from production', () async {
     SharedPreferences.setMockInitialValues({});
     final savedPrefs = await SharedPreferences.getInstance();
@@ -881,6 +918,40 @@ void main() {
     );
     expect(find.text('Tin 0'), findsOneWidget);
   });
+}
+
+class _MedicalAdapter implements HttpClientAdapter {
+  final requests = <String>[];
+  final authHeaders = <String?>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add('${options.method} ${options.uri.path}');
+    authHeaders.add(options.headers['Authorization'] as String?);
+    if (options.method == 'POST') {
+      return ResponseBody.fromString(
+        '{"url":"https://petie.example/api/v1/media/private/12345678-1234-4123-8123-123456789abc.jpg"}',
+        201,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
+    return ResponseBody.fromBytes(
+      [255, 216, 255, 0],
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['image/jpeg'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
 
 class _InboxCountAdapter implements HttpClientAdapter {

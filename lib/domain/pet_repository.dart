@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 typedef Json = Map<String, dynamic>;
 
 abstract class PetRepository {
@@ -20,6 +22,8 @@ abstract class PetRepository {
   Future<void> updatePost(String id, Json data);
   Future<void> deletePost(String id);
   Future<String> uploadImage(List<int> bytes, String extension);
+  Future<String> uploadMedicalAttachment(List<int> bytes, String extension);
+  Future<Uint8List> readMedicalAttachment(String url);
   Future<String> uploadVideo(List<int> bytes);
   Future<void> updateLocation(double latitude, double longitude);
   Future<void> resolve(String id);
