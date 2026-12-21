@@ -19,6 +19,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:video_player/video_player.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/pet_repository.dart';
 import '../core/media_url.dart';
@@ -88,6 +89,9 @@ class _HomePageState extends State<HomePage> {
   final sosSearchController = TextEditingController();
   String sosQuery = '';
   bool sosRewardOnly = false;
+  bool sosSavedOnly = false;
+  String? savedSosUserId;
+  final Set<String> savedSosIds = {};
   String species = 'ALL';
   String? selectedPet;
   final Set<String> viewedStories = {};
@@ -136,6 +140,10 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => BlocConsumer<AppBloc, AppState>(
     listener: (context, state) {
+      final userId = bloc.repository.userId;
+      if (userId != null && userId != savedSosUserId) {
+        unawaited(_loadSavedSos(userId));
+      }
       if (state.error != null) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(state.error!)));
@@ -1829,6 +1837,9 @@ class _HomePageState extends State<HomePage> {
         .toList();
     final query = sosQuery.trim().toLowerCase();
     final alerts = allAlerts.where((a) {
+      if (sosSavedOnly && !savedSosIds.contains(a['id']?.toString())) {
+        return false;
+      }
       if (sosRewardOnly &&
           ((a['rewardAmount'] as num?)?.toDouble() ?? 0) <= 0) {
         return false;
@@ -1897,6 +1908,16 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilterChip(
+              avatar: const Icon(Icons.bookmark_rounded, size: 18),
+              label: const Text('Tin đã lưu'),
+              selected: sosSavedOnly,
+              onSelected: (value) => setState(() => sosSavedOnly = value),
+            ),
+          ),
+          const SizedBox(height: 8),
           ...alerts.map(
             (a) => Card(
               margin: const EdgeInsets.only(bottom: 12),
@@ -1939,7 +1960,10 @@ class _HomePageState extends State<HomePage> {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
-                    child: Row(
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 4,
                       children: [
                         if (((a['rewardAmount'] as num?)?.toDouble() ?? 0) > 0)
                           Chip(
@@ -1958,7 +1982,18 @@ class _HomePageState extends State<HomePage> {
                             'Cần cộng đồng giúp tìm',
                             style: TextStyle(fontSize: 12, color: Colors.grey),
                           ),
-                        const Spacer(),
+                        IconButton(
+                          tooltip: savedSosIds.contains(a['id'].toString())
+                              ? 'Bỏ lưu tin SOS'
+                              : 'Lưu tin SOS trên thiết bị này',
+                          onPressed: () => _toggleSavedSos(a['id'].toString()),
+                          icon: Icon(
+                            savedSosIds.contains(a['id'].toString())
+                                ? Icons.bookmark_rounded
+                                : Icons.bookmark_border_rounded,
+                            color: coral,
+                          ),
+                        ),
                         if (a['authorId'] != bloc.repository.userId)
                           TextButton.icon(
                             onPressed: () => _reportSighting(a),
@@ -1983,13 +2018,15 @@ class _HomePageState extends State<HomePage> {
                       ? 'Hiện chưa có báo cáo thất lạc trong khu vực.'
                       : 'Không có tin nào khớp với tìm kiếm hoặc bộ lọc này.',
                 ),
-                if (allAlerts.isNotEmpty && (query.isNotEmpty || sosRewardOnly))
+                if (allAlerts.isNotEmpty &&
+                    (query.isNotEmpty || sosRewardOnly || sosSavedOnly))
                   TextButton.icon(
                     onPressed: () {
                       sosSearchController.clear();
                       setState(() {
                         sosQuery = '';
                         sosRewardOnly = false;
+                        sosSavedOnly = false;
                       });
                     },
                     icon: const Icon(Icons.filter_alt_off_rounded),
@@ -2000,6 +2037,54 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
     );
+  }
+
+  Future<void> _loadSavedSos(String userId) async {
+    savedSosUserId = userId;
+    if (mounted) setState(savedSosIds.clear);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ids = prefs.getStringList('petie_saved_sos_$userId') ?? const [];
+      if (!mounted || savedSosUserId != userId) return;
+      setState(() {
+        savedSosIds
+          ..clear()
+          ..addAll(ids);
+      });
+    } catch (_) {
+      // SOS browsing still works if local bookmark storage is unavailable.
+    }
+  }
+
+  Future<void> _toggleSavedSos(String id) async {
+    final userId = bloc.repository.userId;
+    if (userId == null) return;
+    setState(() {
+      if (!savedSosIds.add(id)) savedSosIds.remove(id);
+    });
+    final savedIds = savedSosIds.toList();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('petie_saved_sos_$userId', savedIds);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              savedIds.contains(id)
+                  ? 'Đã lưu tin SOS trên thiết bị này.'
+                  : 'Đã bỏ lưu tin SOS.',
+            ),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Không thể lưu tin SOS trên thiết bị.')),
+        );
+      }
+    }
   }
 
   DateTime _sosCreatedAt(Json alert) =>
