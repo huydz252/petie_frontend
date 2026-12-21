@@ -1628,7 +1628,7 @@ class _HomePageState extends State<HomePage> {
       'performedAt': 'Ngày thực hiện (YYYY-MM-DD)',
       'nextDueDate': 'Ngày nhắc lại (YYYY-MM-DD)',
       'notes': 'Ghi chú',
-      'attachmentUrl': 'Ảnh giấy khám hoặc hóa đơn',
+      'attachmentUrl': 'Ảnh đính kèm',
     },
     (values) {
       final attachment = values.remove('attachmentUrl');
@@ -2942,7 +2942,7 @@ class _HomePageState extends State<HomePage> {
           'performedAt': 'Ngày thực hiện (YYYY-MM-DD)',
           'nextDueDate': 'Ngày nhắc lại (YYYY-MM-DD)',
           'notes': 'Ghi chú',
-          'attachmentUrl': 'Ảnh giấy khám hoặc hóa đơn',
+          'attachmentUrl': 'Ảnh đính kèm',
         },
         (v) {
           final id = v.remove('petId');
@@ -3456,51 +3456,68 @@ class _HomePageState extends State<HomePage> {
                       padding: const EdgeInsets.only(bottom: 12),
                       child: TextFormField(
                         controller: controllers[e.key],
+                        readOnly: e.key == 'attachmentUrl',
                         decoration: InputDecoration(
                           labelText: e.value,
+                          helperText: e.key == 'attachmentUrl'
+                              ? 'Chọn ảnh giấy khám hoặc hóa đơn từ thiết bị'
+                              : null,
                           suffixIcon:
                               (e.key == 'mediaUrl' ||
                                   e.key == 'avatarUrl' ||
                                   e.key == 'attachmentUrl' ||
                                   e.key == 'photoUrl')
-                              ? IconButton(
-                                  icon: const Icon(
-                                    Icons.photo_library_outlined,
-                                  ),
-                                  onPressed: () async {
-                                    try {
-                                      final image = await ImagePicker()
-                                          .pickImage(
-                                            source: ImageSource.gallery,
-                                            maxWidth: 1600,
-                                            imageQuality: 85,
-                                          );
-                                      if (image == null) return;
-                                      final bytes = await image.readAsBytes();
-                                      final url = e.key == 'attachmentUrl'
-                                          ? await bloc.repository
-                                                .uploadMedicalAttachment(
-                                                  bytes,
-                                                  'jpeg',
-                                                )
-                                          : await bloc.repository.uploadImage(
-                                              bytes,
-                                              'jpeg',
-                                            );
-                                      controllers[e.key]!.text = url;
-                                    } catch (error) {
-                                      if (mounted) {
-                                        ScaffoldMessenger.of(context)
-                                            .showSnackBar(
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (e.key == 'attachmentUrl')
+                                      IconButton(
+                                        tooltip: 'Xóa ảnh đính kèm',
+                                        icon: const Icon(Icons.close),
+                                        onPressed: () =>
+                                            controllers[e.key]!.clear(),
+                                      ),
+                                    IconButton(
+                                      tooltip: 'Chọn ảnh từ thư viện',
+                                      icon: const Icon(
+                                        Icons.photo_library_outlined,
+                                      ),
+                                      onPressed: () async {
+                                        try {
+                                          final image = await ImagePicker()
+                                              .pickImage(
+                                                source: ImageSource.gallery,
+                                                maxWidth: 1600,
+                                                imageQuality: 85,
+                                              );
+                                          if (image == null) return;
+                                          final bytes = await image
+                                              .readAsBytes();
+                                          final url = e.key == 'attachmentUrl'
+                                              ? await bloc.repository
+                                                    .uploadMedicalAttachment(
+                                                      bytes,
+                                                      'jpeg',
+                                                    )
+                                              : await bloc.repository
+                                                    .uploadImage(bytes, 'jpeg');
+                                          controllers[e.key]!.text = url;
+                                        } catch (error) {
+                                          if (mounted) {
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
                                               SnackBar(
                                                 content: Text(
                                                   'Không tải được ảnh: $error',
                                                 ),
                                               ),
                                             );
-                                      }
-                                    }
-                                  },
+                                          }
+                                        }
+                                      },
+                                    ),
+                                  ],
                                 )
                               : null,
                         ),

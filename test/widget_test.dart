@@ -471,6 +471,39 @@ void main() {
     await repo.deleteMedical('v1');
     expect((await AppRepository(prefs).load())['medical'], isEmpty);
   });
+  testWidgets(
+    'medical attachment is selected from the device and can be cleared',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      await tester.pumpWidget(PetieApp(prefs: prefs, demoMode: true));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.byIcon(Icons.favorite_outline),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thêm hồ sơ'));
+      await tester.pumpAndSettle();
+      final field = find.widgetWithText(TextFormField, 'Ảnh đính kèm');
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(of: field, matching: find.byType(EditableText)),
+            )
+            .readOnly,
+        true,
+      );
+      expect(find.byTooltip('Chọn ảnh từ thư viện'), findsOneWidget);
+      expect(find.byTooltip('Xóa ảnh đính kèm'), findsOneWidget);
+    },
+  );
   test('medical reminders are removed when cleared or logged out', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
