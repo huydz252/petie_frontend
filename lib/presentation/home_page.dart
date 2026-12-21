@@ -1964,7 +1964,27 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         if (alerts.isEmpty)
-          _empty('Hiện chưa có báo cáo thất lạc trong khu vực.'),
+          Column(
+            children: [
+              _empty(
+                allAlerts.isEmpty
+                    ? 'Hiện chưa có báo cáo thất lạc trong khu vực.'
+                    : 'Không có tin nào khớp với tìm kiếm hoặc bộ lọc này.',
+              ),
+              if (allAlerts.isNotEmpty && (query.isNotEmpty || sosRewardOnly))
+                TextButton.icon(
+                  onPressed: () {
+                    sosSearchController.clear();
+                    setState(() {
+                      sosQuery = '';
+                      sosRewardOnly = false;
+                    });
+                  },
+                  icon: const Icon(Icons.filter_alt_off_rounded),
+                  label: const Text('Xóa bộ lọc'),
+                ),
+            ],
+          ),
       ],
     );
   }
@@ -3618,7 +3638,7 @@ class _HomePageState extends State<HomePage> {
         choices: {'petId': pets.map((pet) => pet['id'].toString()).toList()},
         labels: {for (final pet in pets) pet['id']: pet['name']},
         numeric: {'rewardAmount'},
-        intro: 'Vị trí GPS đã được lấy tự động. Chỉ vị trí đã làm mờ mới hiển thị công khai.',
+        intro: 'Nhập địa chỉ hoặc mốc dễ nhận biết để cộng đồng tìm bé. GPS chỉ hỗ trợ tìm báo cáo gần bạn; vị trí chính xác không hiển thị công khai.',
       );
     } catch (error) {
       if (mounted) {
