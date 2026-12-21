@@ -49,8 +49,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.text('1 bài viết'), findsWidgets);
-    expect(find.text('Theo dõi'), findsOneWidget);
-    await tester.tap(find.text('Theo dõi'));
+    final followButton = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text('Theo dõi'),
+    );
+    expect(followButton, findsOneWidget);
+    await tester.tap(followButton);
     await tester.pumpAndSettle();
     expect(find.text('Đang theo dõi'), findsOneWidget);
     expect((await AppRepository(prefs).followState('u1'))['isFollowing'], true);

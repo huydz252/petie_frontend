@@ -38,6 +38,8 @@ class _ExplorePageState extends State<ExplorePage> {
   int _requestSerial = 0;
   int _searchPage = 1;
   List<Json> _suggestedAccounts = [];
+  final Set<String> _followingAccountIds = {};
+  final Set<String> _followedAccountIds = {};
 
   @override
   void initState() {
@@ -53,6 +55,30 @@ class _ExplorePageState extends State<ExplorePage> {
       }
     } catch (_) {
       // Older servers may not expose suggestions yet; search remains available.
+    }
+  }
+
+  Future<void> _followAccount(Json account) async {
+    final id = account['id']?.toString();
+    final repository = widget.repository;
+    if (id == null || repository == null || !_followingAccountIds.add(id)) {
+      return;
+    }
+    setState(() {});
+    try {
+      await repository.setFollowing(id, true);
+      if (!mounted) return;
+      setState(() {
+        _followingAccountIds.remove(id);
+        _followedAccountIds.add(id);
+        _suggestedAccounts.removeWhere((item) => item['id']?.toString() == id);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _followingAccountIds.remove(id));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Chưa theo dõi được tài khoản này.')),
+      );
     }
   }
 
@@ -170,6 +196,9 @@ class _ExplorePageState extends State<ExplorePage> {
               )
               .toList()
         : List<Json>.from(_remoteResults!['users']);
+    final suggestionsWhileSearching = normalized.isEmpty
+        ? <Json>[]
+        : _suggestedAccounts;
 
     return Scaffold(
       appBar: AppBar(
@@ -237,6 +266,16 @@ class _ExplorePageState extends State<ExplorePage> {
                   _searchError!,
                   style: const TextStyle(color: Colors.redAccent),
                 ),
+              if (suggestionsWhileSearching.isNotEmpty) ...[
+                const Text(
+                  'Gợi ý theo dõi',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 8),
+                for (final account in suggestionsWhileSearching)
+                  _accountTile(account, showFollowButton: true),
+                const SizedBox(height: 18),
+              ],
               if (accounts.isNotEmpty) ...[
                 Text(
                   normalized.isEmpty ? 'Gợi ý theo dõi' : 'Tài khoản',
@@ -244,32 +283,7 @@ class _ExplorePageState extends State<ExplorePage> {
                 ),
                 const SizedBox(height: 8),
                 for (final account in accounts)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
-                      radius: 22,
-                      child: ClipOval(child: _photo(account['avatarUrl'])),
-                    ),
-                    title: Text(
-                      account['fullName']?.toString() ?? 'Bạn',
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    subtitle: account['postCount'] == null
-                        ? null
-                        : Text('${account['postCount']} bài viết'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => _showAccount(
-                      account,
-                      posts.where((post) {
-                        final id = account['id'];
-                        final author = post['author'] as Map?;
-                        if (id == null) {
-                          return author?['fullName'] == account['fullName'];
-                        }
-                        return author?['id'] == id;
-                      }).toList(),
-                    ),
-                  ),
+                  _accountTile(account, showFollowButton: true),
                 const SizedBox(height: 18),
               ],
               Text(
@@ -393,6 +407,48 @@ class _ExplorePageState extends State<ExplorePage> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _accountTile(Json account, {required bool showFollowButton}) {
+    final id = account['id']?.toString();
+    final repository = widget.repository;
+    final canFollow =
+        showFollowButton &&
+        id != null &&
+        repository != null &&
+        id != repository.userId;
+    final following = id != null && _followingAccountIds.contains(id);
+    final followed = id != null && _followedAccountIds.contains(id);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: CircleAvatar(
+        radius: 22,
+        child: ClipOval(child: _photo(account['avatarUrl'])),
+      ),
+      title: Text(
+        account['fullName']?.toString() ?? 'Bạn',
+        style: const TextStyle(fontWeight: FontWeight.w800),
+      ),
+      subtitle: account['postCount'] == null
+          ? null
+          : Text('${account['postCount']} bài viết'),
+      trailing: canFollow
+          ? followed
+                ? const Icon(Icons.check_circle_outline_rounded)
+                : FilledButton.tonal(
+                    onPressed: following ? null : () => _followAccount(account),
+                    child: Text(following ? 'Đang theo dõi…' : 'Theo dõi'),
+                  )
+          : const Icon(Icons.chevron_right_rounded),
+      onTap: () => _showAccount(
+        account,
+        widget.state.list('posts').where((post) {
+          final author = post['author'] as Map?;
+          if (id == null) return author?['fullName'] == account['fullName'];
+          return author?['id'] == id;
+        }).toList(),
       ),
     );
   }
