@@ -1870,7 +1870,9 @@ class _HomePageState extends State<HomePage> {
         children: [
           _sectionHeading(
             'Cùng đưa bé về nhà',
-            '${alerts.length} bé đang cần sự giúp đỡ gần bạn',
+            s.data['hasLocation'] == true
+                ? '${alerts.length} tin đang tìm bé · khoảng cách tính từ vị trí thiết bị'
+                : '${alerts.length} tin đang tìm bé · cập nhật vị trí để xem khoảng cách',
             Icons.radar_rounded,
             emergency: true,
           ),
@@ -1884,7 +1886,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const Text(
-            'Tìm bé bằng tên hoặc địa chỉ nhìn thấy gần đây. Bạn có thể xem thông tin và nhắn chủ trực tiếp.',
+            'Danh sách gồm các tin SOS đang mở. Tìm theo tên hoặc địa chỉ, rồi nhắn chủ để xác nhận thông tin trước khi đi tìm.',
             style: TextStyle(fontSize: 13, color: Colors.grey),
           ),
           const SizedBox(height: 16),
@@ -2067,7 +2069,7 @@ class _HomePageState extends State<HomePage> {
               children: [
                 _empty(
                   allAlerts.isEmpty
-                      ? 'Hiện chưa có báo cáo thất lạc trong khu vực.'
+                      ? 'Hiện chưa có báo cáo thất lạc nào đang mở.'
                       : 'Không có tin nào khớp với tìm kiếm hoặc bộ lọc này.',
                 ),
                 if (allAlerts.isNotEmpty &&
