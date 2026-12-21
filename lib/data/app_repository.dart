@@ -16,6 +16,7 @@ class AppRepository implements PetRepository {
   final ApiClient api;
   final _events = StreamController<Json>.broadcast();
   final Set<String> _savedIds = {};
+  int _lastDemoId = 0;
   io.Socket? socket;
   @override
   final bool demo;
@@ -59,6 +60,12 @@ class AppRepository implements PetRepository {
   }
 
   Future<void> _save() => prefs.setString('demoData', jsonEncode(local));
+  String _newDemoId() {
+    final now = DateTime.now().microsecondsSinceEpoch;
+    _lastDemoId = now > _lastDemoId ? now : _lastDemoId + 1;
+    return _lastDemoId.toString();
+  }
+
   String get _savedKey => 'savedPosts:${demo ? 'demo' : userId}';
 
   @override
@@ -255,7 +262,7 @@ class AppRepository implements PetRepository {
     }
     final item = <String, dynamic>{
       ...data,
-      'id': DateTime.now().microsecondsSinceEpoch.toString(),
+      'id': _newDemoId(),
       'createdAt': DateTime.now().toIso8601String(),
     };
     if (resource.contains('/medical')) await Notifications.remind(item);
@@ -454,6 +461,31 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<Json> comments(String postId, {String? cursor, int limit = 30}) async {
+    if (!demo) {
+      final response = await api.dio.get(
+        '/posts/$postId/comments',
+        queryParameters: {'limit': limit, 'cursor': ?cursor},
+      );
+      return Json.from(response.data as Map);
+    }
+    final post = (local['posts'] as List).firstWhere((p) => p['id'] == postId);
+    final all = List<Json>.from(post['comments'] as List).reversed.toList();
+    final start = cursor == null
+        ? 0
+        : all.indexWhere((comment) => comment['id'] == cursor) + 1;
+    if (cursor != null && start == 0) {
+      throw StateError('Con trỏ bình luận không hợp lệ');
+    }
+    final end = start + limit < all.length ? start + limit : all.length;
+    final items = all.sublist(start, end);
+    return {
+      'items': items,
+      'nextCursor': end < all.length ? items.last['id'] : null,
+    };
+  }
+
+  @override
   Future<Json> toggleCommentLike(String postId, String commentId) async {
     if (!demo) {
       final response = await api.dio.post(
@@ -500,7 +532,7 @@ class AppRepository implements PetRepository {
     final reports = sightings.putIfAbsent(sosId, () => <Json>[]) as List;
     reports.add({
       ...data,
-      'id': DateTime.now().microsecondsSinceEpoch.toString(),
+      'id': _newDemoId(),
       'reporterId': userId,
       'createdAt': DateTime.now().toIso8601String(),
       'reporter': {'fullName': 'Bạn'},

@@ -2174,10 +2174,64 @@ class _HomePageState extends State<HomePage> {
     final commentsScrollController = ScrollController();
     final isWide = MediaQuery.sizeOf(context).width >= 760;
     var isSendingComment = false;
+    var loadingComments = false;
+    var loadedComments = false;
+    var requestedComments = false;
+    String? commentsCursor;
+    String? commentsError;
     String? replyingTo;
     String? replyingMention;
     String? replyingId;
     final pendingLikes = <String>{};
+
+    Future<void> loadComments(
+      BuildContext overlayContext,
+      StateSetter setPanelState, {
+      bool more = false,
+    }) async {
+      if (loadingComments) return;
+      setPanelState(() {
+        loadingComments = true;
+        commentsError = null;
+      });
+      try {
+        final page = await bloc.repository.comments(
+          post['id'].toString(),
+          cursor: more ? commentsCursor : null,
+        );
+        if (!overlayContext.mounted) return;
+        setPanelState(() {
+          final items = List<Json>.from(page['items'] as List);
+          if (!more) comments.clear();
+          final knownIds = comments.map((item) => item['id']).toSet();
+          comments.addAll(items.where((item) => knownIds.add(item['id'])));
+          commentsCursor = page['nextCursor']?.toString();
+          loadedComments = true;
+        });
+      } catch (_) {
+        if (!overlayContext.mounted) return;
+        setPanelState(() => commentsError = 'Không tải được bình luận.');
+      } finally {
+        if (overlayContext.mounted) {
+          setPanelState(() => loadingComments = false);
+        }
+      }
+    }
+
+    Widget requestComments(
+      BuildContext overlayContext,
+      StateSetter setPanelState,
+    ) {
+      if (!requestedComments) {
+        requestedComments = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (overlayContext.mounted) {
+            loadComments(overlayContext, setPanelState);
+          }
+        });
+      }
+      return const SizedBox.shrink();
+    }
 
     String commentAge(dynamic value) {
       final createdAt = DateTime.tryParse(value?.toString() ?? '');
@@ -2194,7 +2248,11 @@ class _HomePageState extends State<HomePage> {
       StateSetter setPanelState,
     ) async {
       final content = controller.text.trim();
-      if (content.isEmpty || isSendingComment) return;
+      if (content.isEmpty ||
+          isSendingComment ||
+          (loadingComments && !loadedComments)) {
+        return;
+      }
       setPanelState(() => isSendingComment = true);
       try {
         final added = await bloc.repository.addComment(
@@ -2352,6 +2410,7 @@ class _HomePageState extends State<HomePage> {
         builder: (context, setPanelState) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            requestComments(overlayContext, setPanelState),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -2413,16 +2472,49 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             const SizedBox(height: 10),
+            if (commentsError != null)
+              TextButton.icon(
+                onPressed: loadingComments
+                    ? null
+                    : () => loadComments(
+                        overlayContext,
+                        setPanelState,
+                        more: loadedComments,
+                      ),
+                icon: const Icon(Icons.refresh_rounded),
+                label: Text('$commentsError Thử lại'),
+              ),
             Expanded(
-              child: comments.isEmpty
+              child: loadingComments && !loadedComments
+                  ? const Center(child: CircularProgressIndicator())
+                  : comments.isEmpty
                   ? const Center(
                       child: Text('Chưa có bình luận. Hãy mở lời đầu tiên 🐾'),
                     )
                   : ListView.builder(
                       controller: commentsScrollController,
-                      itemCount: threadedComments().length,
+                      itemCount:
+                          threadedComments().length +
+                          (commentsCursor == null ? 0 : 1),
                       itemBuilder: (_, index) {
-                        final item = threadedComments()[index];
+                        final ordered = threadedComments();
+                        if (index == ordered.length) {
+                          return Center(
+                            child: TextButton(
+                              onPressed: loadingComments
+                                  ? null
+                                  : () => loadComments(
+                                      overlayContext,
+                                      setPanelState,
+                                      more: true,
+                                    ),
+                              child: loadingComments
+                                  ? const CircularProgressIndicator()
+                                  : const Text('Xem thêm bình luận'),
+                            ),
+                          );
+                        }
+                        final item = ordered[index];
                         return Padding(
                           padding: EdgeInsets.fromLTRB(
                             item['parentId'] == null ? 0 : 30,
@@ -2604,7 +2696,8 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 TextButton(
-                  onPressed: isSendingComment
+                  onPressed:
+                      isSendingComment || (loadingComments && !loadedComments)
                       ? null
                       : () => send(overlayContext, setPanelState),
                   child: isSendingComment

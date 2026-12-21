@@ -199,7 +199,10 @@ void main() {
       (await AppRepository(prefs).load())['medical'][0]['title'],
       'Tái khám',
     );
-    expect((await AppRepository(prefs).load())['medical'][0]['nextDueDate'], isNull);
+    expect(
+      (await AppRepository(prefs).load())['medical'][0]['nextDueDate'],
+      isNull,
+    );
     await repo.deleteMedical('v1');
     expect((await AppRepository(prefs).load())['medical'], isEmpty);
   });
@@ -221,6 +224,61 @@ void main() {
       expect(comments.last['parentId'], parent['id']);
     },
   );
+  test(
+    'comment pages load older replies without repeating the cursor',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final repo = AppRepository(prefs);
+      await repo.create('posts', {
+        'caption': 'Bài kiểm thử',
+        'mediaUrls': <String>[],
+        'petIds': <String>[],
+      });
+      final postId = (repo.local['posts'] as List).first['id'] as String;
+      final parent = await repo.addComment(postId, 'Gốc');
+      await repo.addComment(postId, 'Trả lời A', parentId: parent['id']);
+      await repo.addComment(postId, 'Trả lời B', parentId: parent['id']);
+
+      final first = await repo.comments(postId, limit: 2);
+      expect((first['items'] as List).map((item) => item['content']), [
+        'Trả lời B',
+        'Trả lời A',
+      ]);
+      final next = await repo.comments(
+        postId,
+        limit: 2,
+        cursor: first['nextCursor'] as String,
+      );
+      expect((next['items'] as List).single['id'], parent['id']);
+      expect(next['nextCursor'], isNull);
+    },
+  );
+  test('production comments request forwards limit and cursor', () async {
+    SharedPreferences.setMockInitialValues({'userId': 'user-1'});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs, demo: false);
+    Uri? requestedUri;
+    repo.api.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          requestedUri = options.uri;
+          handler.next(options);
+        },
+      ),
+    );
+    repo.api.dio.httpClientAdapter = _RecordingAdapter(
+      [],
+      response: '{"items":[{"id":"comment-2"}],"nextCursor":null}',
+    );
+    final page = await repo.comments('post-1', cursor: 'comment-3', limit: 5);
+    expect((page['items'] as List).single['id'], 'comment-2');
+    expect(requestedUri?.path, '/api/v1/posts/post-1/comments');
+    expect(requestedUri?.queryParameters, {
+      'limit': '5',
+      'cursor': 'comment-3',
+    });
+  });
   test('SOS sighting persists in demo mode', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
