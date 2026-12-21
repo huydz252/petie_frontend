@@ -53,6 +53,10 @@ class AppRepository implements PetRepository {
       'new_message',
       (data) => _events.add({'type': 'message', 'data': data}),
     );
+    socket!.on(
+      'notification_updated',
+      (_) => _events.add({'type': 'notification'}),
+    );
     socket!.connect();
     Notifications.enablePush(api).catchError((Object e) {
       _events.add({'type': 'notification_error'});
