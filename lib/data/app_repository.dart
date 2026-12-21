@@ -67,6 +67,64 @@ class AppRepository implements PetRepository {
   }
 
   String get _savedKey => 'savedPosts:${demo ? 'demo' : userId}';
+  String get _medicalReminderKey =>
+      'medicalReminderIds:${demo ? 'demo' : userId}';
+
+  Future<void> _tryReminder(Json log) async {
+    try {
+      await Notifications.remind(log);
+    } catch (_) {
+      _events.add({'type': 'notification_error'});
+    }
+  }
+
+  Future<void> _tryCancelReminder(String id) async {
+    try {
+      await Notifications.cancelReminder(id);
+    } catch (_) {
+      _events.add({'type': 'notification_error'});
+    }
+  }
+
+  bool _hasFutureReminder(Json log) {
+    final due = DateTime.tryParse(log['nextDueDate']?.toString() ?? '');
+    return due != null && due.isAfter(DateTime.now());
+  }
+
+  Future<void> _updateMedicalReminder(Json log) async {
+    final id = log['id']?.toString();
+    if (id == null) return;
+    await _tryReminder(log);
+    final ids = (prefs.getStringList(_medicalReminderKey) ?? []).toSet();
+    if (_hasFutureReminder(log)) {
+      ids.add(id);
+    } else {
+      ids.remove(id);
+    }
+    await prefs.setStringList(_medicalReminderKey, ids.toList());
+  }
+
+  Future<void> _syncMedicalReminders(List<Json> logs) async {
+    final old = (prefs.getStringList(_medicalReminderKey) ?? []).toSet();
+    final current = <String>{};
+    for (final log in logs) {
+      final id = log['id']?.toString();
+      if (id == null) continue;
+      await _tryReminder(log);
+      if (_hasFutureReminder(log)) current.add(id);
+    }
+    for (final id in old.difference(current)) {
+      await _tryCancelReminder(id);
+    }
+    await prefs.setStringList(_medicalReminderKey, current.toList());
+  }
+
+  Future<void> _clearMedicalReminders() async {
+    for (final id in prefs.getStringList(_medicalReminderKey) ?? []) {
+      await _tryCancelReminder(id);
+    }
+    await prefs.remove(_medicalReminderKey);
+  }
 
   @override
   bool isSaved(String id) => demo
@@ -160,6 +218,7 @@ class AppRepository implements PetRepository {
   @override
   Future<Json> load() async {
     if (demo) {
+      await _syncMedicalReminders(List<Json>.from(local['medical'] ?? []));
       final data = jsonDecode(jsonEncode(local)) as Json;
       final profile = Json.from(data['profile'] as Map);
       profile['followingCount'] =
@@ -214,9 +273,7 @@ class AppRepository implements PetRepository {
     } on DioException catch (error) {
       if (error.response?.statusCode != 404) rethrow;
     }
-    for (final log in List<Json>.from(result[3].data)) {
-      await Notifications.remind(log);
-    }
+    await _syncMedicalReminders(List<Json>.from(result[3].data));
     return {
       'centerLat': prefs.getDouble('latitude') ?? 10.7769,
       'centerLng': prefs.getDouble('longitude') ?? 106.7009,
@@ -236,6 +293,9 @@ class AppRepository implements PetRepository {
       '/auth/${name == null ? 'login' : 'register'}',
       data: {'email': email, 'password': password, 'fullName': ?name},
     );
+    if (userId != null && userId != response.data['user']['id']) {
+      await _clearMedicalReminders();
+    }
     await prefs.setString('token', response.data['accessToken']);
     await prefs.setString('refreshToken', response.data['refreshToken']);
     await prefs.setString('userId', response.data['user']['id']);
@@ -246,6 +306,7 @@ class AppRepository implements PetRepository {
   Future<void> logout() async {
     socket?.dispose();
     _savedIds.clear();
+    await _clearMedicalReminders();
     await prefs.remove('token');
     await prefs.remove('userId');
     await prefs.remove('refreshToken');
@@ -256,7 +317,7 @@ class AppRepository implements PetRepository {
     if (!demo) {
       final response = await api.dio.post('/$resource', data: data);
       if (resource.contains('/medical')) {
-        await Notifications.remind(Json.from(response.data));
+        await _updateMedicalReminder(Json.from(response.data));
       }
       return;
     }
@@ -265,7 +326,7 @@ class AppRepository implements PetRepository {
       'id': _newDemoId(),
       'createdAt': DateTime.now().toIso8601String(),
     };
-    if (resource.contains('/medical')) await Notifications.remind(item);
+    if (resource.contains('/medical')) await _updateMedicalReminder(item);
     String key = resource;
     if (resource.contains('/medical')) {
       key = 'medical';
@@ -329,12 +390,12 @@ class AppRepository implements PetRepository {
   Future<void> updateMedical(String id, Json data) async {
     if (!demo) {
       final response = await api.dio.patch('/medical/$id', data: data);
-      await Notifications.remind(Json.from(response.data));
+      await _updateMedicalReminder(Json.from(response.data));
       return;
     }
     final log = (local['medical'] as List).firstWhere((log) => log['id'] == id);
     log.addAll(data);
-    await Notifications.remind(Json.from(log));
+    await _updateMedicalReminder(Json.from(log));
     await _save();
   }
 
@@ -342,11 +403,17 @@ class AppRepository implements PetRepository {
   Future<void> deleteMedical(String id) async {
     if (!demo) {
       await api.dio.delete('/medical/$id');
-      await Notifications.cancelReminder(id);
+      await _tryCancelReminder(id);
+      final ids = (prefs.getStringList(_medicalReminderKey) ?? []).toSet()
+        ..remove(id);
+      await prefs.setStringList(_medicalReminderKey, ids.toList());
       return;
     }
     (local['medical'] as List).removeWhere((log) => log['id'] == id);
-    await Notifications.cancelReminder(id);
+    await _tryCancelReminder(id);
+    final ids = (prefs.getStringList(_medicalReminderKey) ?? []).toSet()
+      ..remove(id);
+    await prefs.setStringList(_medicalReminderKey, ids.toList());
     await _save();
   }
 

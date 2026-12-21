@@ -254,6 +254,28 @@ void main() {
     await repo.deleteMedical('v1');
     expect((await AppRepository(prefs).load())['medical'], isEmpty);
   });
+  test('medical reminders are removed when cleared or logged out', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    final nextDueDate = DateTime.now()
+        .add(const Duration(days: 2))
+        .toIso8601String();
+    await repo.create('pets/milo/medical', {
+      'logType': 'CHECKUP',
+      'title': 'Tái khám',
+      'performedAt': DateTime.now().toIso8601String(),
+      'nextDueDate': nextDueDate,
+    });
+    final id = (repo.local['medical'] as List).first['id'] as String;
+    expect(prefs.getStringList('medicalReminderIds:demo'), [id]);
+    await repo.updateMedical(id, {'nextDueDate': null});
+    expect(prefs.getStringList('medicalReminderIds:demo'), isEmpty);
+    await repo.updateMedical(id, {'nextDueDate': nextDueDate});
+    expect(prefs.getStringList('medicalReminderIds:demo'), [id]);
+    await repo.logout();
+    expect(prefs.getStringList('medicalReminderIds:demo'), isNull);
+  });
   test(
     'comment replies retain their parent after reloading demo data',
     () async {
