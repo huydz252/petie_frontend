@@ -1507,13 +1507,29 @@ class _HomePageState extends State<HomePage> {
     if (avatarUrl is String && avatarUrl.trim().isNotEmpty) return avatarUrl;
 
     final userId = (comment['userId'] ?? user?['id'])?.toString();
-    if (userId == null) return null;
-    if (userId == bloc.repository.userId) {
-      return bloc.state.data['profile']?['avatarUrl'];
+    final userName = user?['fullName']?.toString().trim().toLowerCase();
+    final profile = bloc.state.data['profile'] as Map?;
+    final profileAvatar = profile?['avatarUrl'];
+    if ((userId != null && userId == bloc.repository.userId) ||
+        (userName != null &&
+            userName.isNotEmpty &&
+            userName ==
+                profile?['fullName']?.toString().trim().toLowerCase())) {
+      if (profileAvatar is String && profileAvatar.trim().isNotEmpty) {
+        return profileAvatar;
+      }
     }
     for (final post in bloc.state.list('posts')) {
       final author = post['author'] as Map?;
-      if (author?['id']?.toString() == userId) return author?['avatarUrl'];
+      final authorAvatar = author?['avatarUrl'];
+      if (authorAvatar is! String || authorAvatar.trim().isEmpty) continue;
+      if ((userId != null && author?['id']?.toString() == userId) ||
+          (userName != null &&
+              userName.isNotEmpty &&
+              userName ==
+                  author?['fullName']?.toString().trim().toLowerCase())) {
+        return authorAvatar;
+      }
     }
     return null;
   }
