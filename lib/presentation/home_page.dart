@@ -2411,6 +2411,9 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         optional: {'photoUrl'},
+        hints: {
+          'note': 'Ghi địa chỉ hoặc mốc dễ nhận ra. Tọa độ GPS sẽ được gửi riêng cho chủ.',
+        },
         intro: 'Vị trí GPS này chỉ được gửi cho chủ thú cưng, không hiển thị công khai.',
       );
     } catch (error) {
@@ -3971,6 +3974,7 @@ class _HomePageState extends State<HomePage> {
     Map<String, List<String>> choices = const {},
     Map<String, String> labels = const {},
     Map<String, dynamic> initial = const {},
+    Map<String, String> hints = const {},
     String? intro,
   }) {
     final key = GlobalKey<FormState>();
@@ -4053,9 +4057,10 @@ class _HomePageState extends State<HomePage> {
                           labelText: e.value,
                           helperText: e.key == 'attachmentUrl'
                               ? 'Chọn ảnh giấy khám hoặc hóa đơn từ thiết bị'
-                              : e.key == 'lastSeenAddress'
-                              ? 'Ghi phường/xã, đường hoặc mốc dễ nhận ra; không nhập số nhà nếu muốn giữ riêng tư.'
-                              : null,
+                              : hints[e.key] ??
+                                    (e.key == 'lastSeenAddress'
+                                        ? 'Ghi phường/xã, đường hoặc mốc dễ nhận ra; không nhập số nhà nếu muốn giữ riêng tư.'
+                                        : null),
                           suffixIcon:
                               (e.key == 'mediaUrl' ||
                                   e.key == 'avatarUrl' ||
