@@ -3569,6 +3569,9 @@ class _ChatPageState extends State<ChatPage> {
   final controller = TextEditingController();
   final messagesController = ScrollController();
   List<Json> messages = [];
+  String? olderCursor;
+  bool loadedMessages = false;
+  bool loadingOlder = false;
   String? error;
   String? pendingImageUrl;
   bool sending = false;
@@ -3583,7 +3586,8 @@ class _ChatPageState extends State<ChatPage> {
 
   Future<void> _load({bool forceScroll = false}) async {
     try {
-      final data = await widget.repository.messages(widget.room['id']);
+      final page = await widget.repository.messagePage(widget.room['id']);
+      final data = List<Json>.from(page['items'] as List).reversed.toList();
       if (!mounted) return;
       await widget.repository.markRoomRead(widget.room['id']);
       if (!mounted) return;
@@ -3596,7 +3600,19 @@ class _ChatPageState extends State<ChatPage> {
                     messagesController.position.pixels <
                 120;
         setState(() {
-          messages = data;
+          if (!loadedMessages) {
+            messages = data;
+            olderCursor = page['nextCursor']?.toString();
+            loadedMessages = true;
+          } else {
+            final latestIds = data.map((message) => message['id']).toSet();
+            messages = [
+              ...messages.where(
+                (message) => !latestIds.contains(message['id']),
+              ),
+              ...data,
+            ];
+          }
           error = null;
         });
         if (shouldScroll) {
@@ -3613,6 +3629,46 @@ class _ChatPageState extends State<ChatPage> {
       }
     } catch (e) {
       if (mounted) setState(() => error = '$e');
+    }
+  }
+
+  Future<void> _loadOlder() async {
+    if (loadingOlder || olderCursor == null) return;
+    setState(() => loadingOlder = true);
+    try {
+      final page = await widget.repository.messagePage(
+        widget.room['id'],
+        cursor: olderCursor,
+      );
+      if (!mounted) return;
+      final beforeHeight = messagesController.hasClients
+          ? messagesController.position.maxScrollExtent
+          : 0.0;
+      final beforeOffset = messagesController.hasClients
+          ? messagesController.offset
+          : 0.0;
+      final knownIds = messages.map((message) => message['id']).toSet();
+      final older = List<Json>.from(page['items'] as List).reversed
+          .where((message) => knownIds.add(message['id']))
+          .toList();
+      setState(() {
+        messages = [...older, ...messages];
+        olderCursor = page['nextCursor']?.toString();
+        error = null;
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (messagesController.hasClients) {
+          messagesController.jumpTo(
+            beforeOffset +
+                messagesController.position.maxScrollExtent -
+                beforeHeight,
+          );
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => error = 'Không tải được tin nhắn cũ.');
+    } finally {
+      if (mounted) setState(() => loadingOlder = false);
     }
   }
 
@@ -3679,15 +3735,26 @@ class _ChatPageState extends State<ChatPage> {
           child: ListView.builder(
             controller: messagesController,
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-            itemCount: messages.length,
+            itemCount: messages.length + (olderCursor == null ? 0 : 1),
             itemBuilder: (context, index) {
-              final m = messages[index];
+              if (olderCursor != null && index == 0) {
+                return Center(
+                  child: TextButton(
+                    onPressed: loadingOlder ? null : _loadOlder,
+                    child: loadingOlder
+                        ? const CircularProgressIndicator()
+                        : const Text('Xem tin nhắn cũ'),
+                  ),
+                );
+              }
+              final messageIndex = index - (olderCursor == null ? 0 : 1);
+              final m = messages[messageIndex];
               final day = DateTime.tryParse(m['createdAt']?.toString() ?? '')
                   ?.toLocal();
-              final previousDay = index == 0
+              final previousDay = messageIndex == 0
                   ? null
                   : DateTime.tryParse(
-                      messages[index - 1]['createdAt']?.toString() ?? '',
+                      messages[messageIndex - 1]['createdAt']?.toString() ?? '',
                     )?.toLocal();
               final showDay =
                   day != null &&

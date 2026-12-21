@@ -576,6 +576,39 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<Json> messagePage(
+    String roomId, {
+    String? cursor,
+    int limit = 50,
+  }) async {
+    if (!demo) {
+      socket?.emit('join_room', roomId);
+      final response = await api.dio.get(
+        '/chat/rooms/$roomId/messages/page',
+        queryParameters: {'limit': limit, 'cursor': ?cursor},
+      );
+      return Json.from(response.data as Map);
+    }
+    final source = List<Json>.from(local['messages'][roomId] ?? []);
+    final all = [
+      for (var i = source.length - 1; i >= 0; i--)
+        {...source[i], 'id': source[i]['id'] ?? 'demo-$roomId-$i'},
+    ];
+    final start = cursor == null
+        ? 0
+        : all.indexWhere((message) => message['id'] == cursor) + 1;
+    if (cursor != null && start == 0) {
+      throw StateError('Con trỏ tin nhắn không hợp lệ');
+    }
+    final end = start + limit < all.length ? start + limit : all.length;
+    final items = all.sublist(start, end);
+    return {
+      'items': items,
+      'nextCursor': end < all.length ? items.last['id'] : null,
+    };
+  }
+
+  @override
   Future<Json> startChat(String otherId) async {
     if (!demo) {
       return Json.from(
@@ -625,6 +658,7 @@ class AppRepository implements PetRepository {
     }
     local['messages'].putIfAbsent(roomId, () => []);
     final message = <String, dynamic>{
+      'id': _newDemoId(),
       'content': content,
       'senderId': 'me',
       'createdAt': DateTime.now().toIso8601String(),

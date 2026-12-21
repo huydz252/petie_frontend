@@ -166,6 +166,54 @@ void main() {
     final restored = AppRepository(prefs);
     expect((await restored.load())['rooms'][0]['unreadCount'], 0);
   });
+  test('chat history pages keep the newest message first', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    await repo.sendMessage('r1', 'Tin 1');
+    await repo.sendMessage('r1', 'Tin 2');
+    final first = await repo.messagePage('r1', limit: 2);
+    expect((first['items'] as List).map((item) => item['content']), [
+      'Tin 2',
+      'Tin 1',
+    ]);
+    final older = await repo.messagePage(
+      'r1',
+      limit: 2,
+      cursor: first['nextCursor'] as String,
+    );
+    expect((older['items'] as List).single['senderId'], 'neighbor');
+    expect(older['nextCursor'], isNull);
+  });
+  test('production chat history forwards the cursor to the API', () async {
+    SharedPreferences.setMockInitialValues({'userId': 'user-1'});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs, demo: false);
+    Uri? requestedUri;
+    repo.api.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          requestedUri = options.uri;
+          handler.next(options);
+        },
+      ),
+    );
+    repo.api.dio.httpClientAdapter = _RecordingAdapter(
+      [],
+      response: '{"items":[{"id":"message-2"}],"nextCursor":null}',
+    );
+    final page = await repo.messagePage(
+      'room-1',
+      cursor: 'message-3',
+      limit: 5,
+    );
+    expect((page['items'] as List).single['id'], 'message-2');
+    expect(requestedUri?.path, '/api/v1/chat/rooms/room-1/messages/page');
+    expect(requestedUri?.queryParameters, {
+      'limit': '5',
+      'cursor': 'message-3',
+    });
+  });
   test('starting a chat returns the room to open immediately', () async {
     SharedPreferences.setMockInitialValues({'userId': 'user-1'});
     final prefs = await SharedPreferences.getInstance();
