@@ -33,6 +33,7 @@ abstract class PetRepository {
   Future<Json> startChat(String userId);
   Future<void> markRoomRead(String roomId);
   Future<void> markNotificationRead(String id);
+  Future<Json> notificationPage({String? cursor, int limit = 50});
   Future<void> sendMessage(String roomId, String content, {String? mediaUrl});
   Stream<Json> get events;
   bool get demo;

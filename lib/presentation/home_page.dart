@@ -514,6 +514,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _activityView(AppState state, {required bool inline}) => ActivityPage(
     state: state,
+    repository: bloc.repository,
     onNotificationSelected: (item) {
       final id = item['id']?.toString();
       if (id != null && item['readAt'] == null) {

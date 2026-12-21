@@ -239,6 +239,55 @@ void main() {
       isNotNull,
     );
   });
+  test('demo notification pages do not repeat older entries', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    final original = List<Map<String, dynamic>>.from(
+      repo.local['notifications'],
+    );
+    repo.local['notifications'] = [
+      for (var index = 0; index < 55; index++)
+        {'id': 'notification-$index', 'title': 'Tin $index'},
+      ...original,
+    ];
+    final first = await repo.notificationPage(limit: 50);
+    expect((first['items'] as List).length, 50);
+    final second = await repo.notificationPage(
+      cursor: first['nextCursor'] as String,
+      limit: 50,
+    );
+    expect((second['items'] as List).first['id'], 'notification-50');
+    expect(second['nextCursor'], isNull);
+  });
+  test('production notification pages forward the cursor', () async {
+    SharedPreferences.setMockInitialValues({'userId': 'user-1'});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs, demo: false);
+    Uri? requestedUri;
+    repo.api.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          requestedUri = options.uri;
+          handler.next(options);
+        },
+      ),
+    );
+    repo.api.dio.httpClientAdapter = _RecordingAdapter(
+      [],
+      response: '{"items":[{"id":"notification-51"}],"nextCursor":null}',
+    );
+    final page = await repo.notificationPage(
+      cursor: 'notification-50',
+      limit: 10,
+    );
+    expect((page['items'] as List).single['id'], 'notification-51');
+    expect(requestedUri?.path, '/api/v1/notifications/page');
+    expect(requestedUri?.queryParameters, {
+      'limit': '10',
+      'cursor': 'notification-50',
+    });
+  });
   test('medical records can be edited and deleted in demo mode', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -494,6 +543,44 @@ void main() {
     );
     expect(find.textContaining('Quá hạn 1 ngày'), findsOneWidget);
     expect(find.textContaining('Đến hạn ngày mai'), findsOneWidget);
+  });
+  testWidgets('activity loads notifications beyond the first 50', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    final all = [
+      for (var index = 0; index < 55; index++)
+        {
+          'id': 'notification-$index',
+          'title': 'Tin $index',
+          'body': 'Nội dung $index',
+          'readAt': null,
+        },
+    ];
+    repo.local['notifications'] = all;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityPage(
+          state: AppState(data: {'notifications': all.take(50).toList()}),
+          repository: repo,
+        ),
+      ),
+    );
+    await tester.scrollUntilVisible(
+      find.text('Xem thông báo cũ'),
+      600,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Xem thông báo cũ'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Tin 50'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Tin 50'), findsOneWidget);
   });
   testWidgets('message search filters and clears conversations', (
     tester,

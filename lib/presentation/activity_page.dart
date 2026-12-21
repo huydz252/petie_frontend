@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'app_bloc.dart';
+import '../domain/pet_repository.dart';
 
 const _coral = Color(0xFFC13584);
 const _orange = Color(0xFFFF7A59);
 
-class ActivityPage extends StatelessWidget {
+class ActivityPage extends StatefulWidget {
   final AppState state;
+  final PetRepository? repository;
   final ValueChanged<Map<String, dynamic>>? onMedicalSelected;
   final ValueChanged<Map<String, dynamic>>? onSosSelected;
   final ValueChanged<Map<String, dynamic>>? onRoomSelected;
@@ -15,6 +17,7 @@ class ActivityPage extends StatelessWidget {
   const ActivityPage({
     super.key,
     required this.state,
+    this.repository,
     this.onMedicalSelected,
     this.onSosSelected,
     this.onRoomSelected,
@@ -22,9 +25,50 @@ class ActivityPage extends StatelessWidget {
   });
 
   @override
+  State<ActivityPage> createState() => _ActivityPageState();
+}
+
+class _ActivityPageState extends State<ActivityPage> {
+  final List<Json> _olderNotifications = [];
+  String? _nextCursor;
+  bool _loadingOlder = false;
+  bool _reachedEnd = false;
+
+  Future<void> _loadOlder(List<Json> current) async {
+    final repository = widget.repository;
+    if (repository == null || _loadingOlder || current.isEmpty) return;
+    final cursor = _nextCursor ?? current.last['id']?.toString();
+    if (cursor == null) return;
+    setState(() => _loadingOlder = true);
+    try {
+      final page = await repository.notificationPage(cursor: cursor);
+      if (!mounted) return;
+      setState(() {
+        final seen = current.map((item) => item['id']).toSet();
+        _olderNotifications.addAll(
+          List<Json>.from(page['items'] ?? [])
+              .where((item) => seen.add(item['id'])),
+        );
+        _nextCursor = page['nextCursor']?.toString();
+        _reachedEnd = _nextCursor == null;
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không tải được thông báo cũ. Vui lòng thử lại.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loadingOlder = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final due =
-        state
+        widget.state
             .list('medical')
             .where((item) => item['nextDueDate'] != null)
             .toList()
@@ -33,12 +77,19 @@ class ActivityPage extends StatelessWidget {
               b['nextDueDate'].toString(),
             ),
           );
-    final alerts = state
+    final alerts = widget.state
         .list('sos')
         .where((item) => item['status'] == 'MISSING')
         .toList();
-    final rooms = state.list('rooms');
-    final notifications = state.list('notifications');
+    final rooms = widget.state.list('rooms');
+    final notifications = [
+      ...widget.state.list('notifications'),
+      ..._olderNotifications.where(
+        (older) => !widget.state
+            .list('notifications')
+            .any((current) => current['id'] == older['id']),
+      ),
+    ];
     final unread = notifications.where((item) => item['readAt'] == null).length;
     return Scaffold(
       appBar: AppBar(
@@ -62,13 +113,26 @@ class ActivityPage extends StatelessWidget {
                 title: item['title']?.toString() ?? 'Hoạt động mới',
                 subtitle: item['body']?.toString() ?? '',
                 color: item['readAt'] == null ? _coral : Colors.grey,
-                onTap: onNotificationSelected == null
+                onTap: widget.onNotificationSelected == null
                     ? null
-                    : () => onNotificationSelected!(
+                    : () => widget.onNotificationSelected!(
                         Map<String, dynamic>.from(item),
                       ),
               ),
             ),
+            if (widget.repository != null &&
+                !_reachedEnd &&
+                (_nextCursor != null || notifications.length >= 50))
+              Center(
+                child: TextButton(
+                  onPressed: _loadingOlder
+                      ? null
+                      : () => _loadOlder(notifications),
+                  child: Text(
+                    _loadingOlder ? 'Đang tải...' : 'Xem thông báo cũ',
+                  ),
+                ),
+              ),
           ],
           if (due.isNotEmpty) ...[
             const _Label('Nhắc lịch sức khỏe'),
@@ -80,9 +144,11 @@ class ActivityPage extends StatelessWidget {
                 color: _isOverdue(item['nextDueDate'])
                     ? const Color(0xFFE63946)
                     : _coral,
-                onTap: onMedicalSelected == null
+                onTap: widget.onMedicalSelected == null
                     ? null
-                    : () => onMedicalSelected!(Map<String, dynamic>.from(item)),
+                    : () => widget.onMedicalSelected!(
+                        Map<String, dynamic>.from(item),
+                      ),
               ),
             ),
           ],
@@ -94,9 +160,11 @@ class ActivityPage extends StatelessWidget {
                 title: '${item['pet']?['name'] ?? 'Một bé'} đang thất lạc',
                 subtitle: item['lastSeenAddress'] ?? 'Xem trên bản đồ SOS',
                 color: const Color(0xFFE63946),
-                onTap: onSosSelected == null
+                onTap: widget.onSosSelected == null
                     ? null
-                    : () => onSosSelected!(Map<String, dynamic>.from(item)),
+                    : () => widget.onSosSelected!(
+                        Map<String, dynamic>.from(item),
+                      ),
               ),
             ),
           ],
@@ -109,9 +177,11 @@ class ActivityPage extends StatelessWidget {
                 subtitle:
                     room['lastMessage'] ?? 'Bạn có một cuộc trò chuyện mới',
                 color: _orange,
-                onTap: onRoomSelected == null
+                onTap: widget.onRoomSelected == null
                     ? null
-                    : () => onRoomSelected!(Map<String, dynamic>.from(room)),
+                    : () => widget.onRoomSelected!(
+                        Map<String, dynamic>.from(room),
+                      ),
               ),
             ),
           ],

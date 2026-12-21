@@ -712,6 +712,30 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<Json> notificationPage({String? cursor, int limit = 50}) async {
+    if (!demo) {
+      final response = await api.dio.get(
+        '/notifications/page',
+        queryParameters: {'limit': limit, 'cursor': ?cursor},
+      );
+      return Json.from(response.data as Map);
+    }
+    final all = List<Json>.from(local['notifications'] ?? []);
+    final start = cursor == null
+        ? 0
+        : all.indexWhere((notification) => notification['id'] == cursor) + 1;
+    if (cursor != null && start == 0) {
+      throw StateError('Con trỏ thông báo không hợp lệ');
+    }
+    final end = start + limit < all.length ? start + limit : all.length;
+    final items = all.sublist(start, end);
+    return {
+      'items': items,
+      'nextCursor': end < all.length ? items.last['id'] : null,
+    };
+  }
+
+  @override
   Future<void> sendMessage(
     String roomId,
     String content, {
