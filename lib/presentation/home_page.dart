@@ -1,4 +1,3 @@
-import 'widgets/sos_map.dart';
 import 'activity_page.dart';
 import 'explore_page.dart';
 import 'profile_page.dart';
@@ -20,7 +19,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:video_player/video_player.dart';
-import 'package:latlong2/latlong.dart';
 
 import '../domain/pet_repository.dart';
 import '../core/media_url.dart';
@@ -87,6 +85,9 @@ class _HomePageState extends State<HomePage> {
   Json? selectedRoom;
   final roomSearchController = TextEditingController();
   String roomQuery = '';
+  final sosSearchController = TextEditingController();
+  String sosQuery = '';
+  bool sosRewardOnly = false;
   String species = 'ALL';
   String? selectedPet;
   final Set<String> viewedStories = {};
@@ -128,6 +129,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     roomSearchController.dispose();
+    sosSearchController.dispose();
     super.dispose();
   }
 
@@ -1821,10 +1823,24 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _sos(AppState s) {
-    final alerts = s
+    final allAlerts = s
         .list('sos')
         .where((a) => a['status'] == 'MISSING')
         .toList();
+    final query = sosQuery.trim().toLowerCase();
+    final alerts = allAlerts.where((a) {
+      if (sosRewardOnly && ((a['rewardAmount'] as num?)?.toDouble() ?? 0) <= 0) {
+        return false;
+      }
+      if (query.isEmpty) return true;
+      final pet = a['pet'] as Map?;
+      final searchable = [
+        pet?['name'],
+        a['lastSeenAddress'],
+        a['description'],
+      ].whereType<Object>().join(' ').toLowerCase();
+      return searchable.contains(query);
+    }).toList();
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
       children: [
@@ -1843,53 +1859,55 @@ class _HomePageState extends State<HomePage> {
             label: const Text('Cập nhật vị trí'),
           ),
         ),
-        const SizedBox(height: 20),
-        SizedBox(
-          height: 280,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: SosMap(
-              key: ValueKey('${s.data['centerLat']}:${s.data['centerLng']}'),
-              center: LatLng(
-                (s.data['centerLat'] as num? ?? 10.7769).toDouble(),
-                (s.data['centerLng'] as num? ?? 106.7009).toDouble(),
-              ),
-              markers: alerts
-                  .map(
-                    (a) => SosMapMarker(
-                      id: a['id'].toString(),
-                      label: '${a['pet']?['name'] ?? 'Bé'} đang thất lạc',
-                      point: LatLng(
-                        (a['lostLatitude'] as num).toDouble(),
-                        (a['lostLongitude'] as num).toDouble(),
-                      ),
-                      onTap: () => _sosDetail(a),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
         const Text(
-          'Vị trí công khai đã được làm mờ để bảo vệ riêng tư.',
-          style: TextStyle(fontSize: 12, color: Colors.grey),
+          'Tìm bé bằng tên hoặc địa chỉ nhìn thấy gần đây. Bạn có thể xem thông tin và nhắn chủ trực tiếp.',
+          style: TextStyle(fontSize: 13, color: Colors.grey),
         ),
         const SizedBox(height: 16),
+        TextField(
+          controller: sosSearchController,
+          onChanged: (value) => setState(() => sosQuery = value),
+          decoration: InputDecoration(
+            hintText: 'Tìm theo tên bé hoặc địa chỉ',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: sosQuery.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Xóa tìm kiếm',
+                    onPressed: () {
+                      sosSearchController.clear();
+                      setState(() => sosQuery = '');
+                    },
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilterChip(
+            avatar: const Icon(Icons.volunteer_activism_rounded, size: 18),
+            label: const Text('Có hậu tạ'),
+            selected: sosRewardOnly,
+            onSelected: (value) => setState(() => sosRewardOnly = value),
+          ),
+        ),
+        const SizedBox(height: 8),
         ...alerts.map(
           (a) => Card(
             margin: const EdgeInsets.only(bottom: 12),
             child: ListTile(
               contentPadding: const EdgeInsets.all(16),
-              leading: Container(
-                padding: const EdgeInsets.all(9),
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    colors: [Color(0xFFFF416C), instaOrange],
-                  ),
-                ),
-                child: const Icon(Icons.pets, color: Colors.white),
+              leading: CircleAvatar(
+                radius: 26,
+                backgroundColor: coral,
+                backgroundImage: (a['pet']?['avatarUrl'] as String?)
+                    ?.isNotEmpty == true
+                    ? NetworkImage(publicMediaUrl(a['pet']['avatarUrl']))
+                    : null,
+                child: (a['pet']?['avatarUrl'] as String?)?.isNotEmpty == true
+                    ? null
+                    : const Icon(Icons.pets, color: Colors.white),
               ),
               title: Text(
                 '${a['pet']?['name'] ?? 'Bé'} • Đang thất lạc',
