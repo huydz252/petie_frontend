@@ -23,10 +23,16 @@ class ActivityPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final due = state
-        .list('medical')
-        .where((item) => item['nextDueDate'] != null)
-        .toList();
+    final due =
+        state
+            .list('medical')
+            .where((item) => item['nextDueDate'] != null)
+            .toList()
+          ..sort(
+            (a, b) => a['nextDueDate'].toString().compareTo(
+              b['nextDueDate'].toString(),
+            ),
+          );
     final alerts = state
         .list('sos')
         .where((item) => item['status'] == 'MISSING')
@@ -70,9 +76,10 @@ class ActivityPage extends StatelessWidget {
               (item) => _activityTile(
                 icon: Icons.health_and_safety_rounded,
                 title: item['title'] ?? 'Lịch chăm sóc',
-                subtitle:
-                    'Nhắc lại vào ${item['nextDueDate'].toString().split('T').first}',
-                color: _coral,
+                subtitle: _reminderStatus(item['nextDueDate']),
+                color: _isOverdue(item['nextDueDate'])
+                    ? const Color(0xFFE63946)
+                    : _coral,
                 onTap: onMedicalSelected == null
                     ? null
                     : () => onMedicalSelected!(Map<String, dynamic>.from(item)),
@@ -119,6 +126,25 @@ class ActivityPage extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  bool _isOverdue(dynamic value) {
+    final due = DateTime.tryParse(value?.toString() ?? '');
+    if (due == null) return false;
+    return DateUtils.dateOnly(due.toLocal())
+        .isBefore(DateUtils.dateOnly(DateTime.now()));
+  }
+
+  String _reminderStatus(dynamic value) {
+    final due = DateTime.tryParse(value?.toString() ?? '');
+    if (due == null) return 'Chưa có ngày nhắc hợp lệ';
+    final date = DateUtils.dateOnly(due.toLocal());
+    final days = date.difference(DateUtils.dateOnly(DateTime.now())).inDays;
+    final label = date.toIso8601String().split('T').first;
+    if (days < 0) return 'Quá hạn ${-days} ngày · $label';
+    if (days == 0) return 'Đến hạn hôm nay · $label';
+    if (days == 1) return 'Đến hạn ngày mai · $label';
+    return 'Nhắc lại vào $label';
   }
 
   Widget _hero(int count) => Container(

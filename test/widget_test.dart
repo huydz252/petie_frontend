@@ -10,6 +10,7 @@ import 'package:petie/main.dart';
 import 'package:petie/data/app_repository.dart';
 import 'package:petie/presentation/widgets/sos_map.dart';
 import 'package:petie/presentation/explore_page.dart';
+import 'package:petie/presentation/activity_page.dart';
 import 'package:petie/presentation/app_bloc.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -465,6 +466,34 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Cùng đưa bé về nhà'), findsOneWidget);
+  });
+  testWidgets('activity distinguishes overdue and upcoming care', (
+    tester,
+  ) async {
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityPage(
+          state: AppState(
+            data: {
+              'medical': [
+                {
+                  'title': 'Tái khám',
+                  'nextDueDate': yesterday.toIso8601String(),
+                },
+                {
+                  'title': 'Tiêm phòng',
+                  'nextDueDate': tomorrow.toIso8601String(),
+                },
+              ],
+            },
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('Quá hạn 1 ngày'), findsOneWidget);
+    expect(find.textContaining('Đến hạn ngày mai'), findsOneWidget);
   });
   testWidgets('message search filters and clears conversations', (
     tester,
