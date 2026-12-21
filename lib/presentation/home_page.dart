@@ -2154,7 +2154,7 @@ class _HomePageState extends State<HomePage> {
             style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 12),
-          Text(a['lastSeenAddress']),
+          Text(a['lastSeenAddress']?.toString() ?? 'Chưa có địa chỉ chi tiết'),
           Text('Hậu tạ: ${a['rewardAmount'] ?? 0} đ'),
           const SizedBox(height: 12),
           const Text('Liên hệ qua chat để giữ kín thông tin cá nhân.'),
@@ -2211,12 +2211,34 @@ class _HomePageState extends State<HomePage> {
               label: const Text('Xem tin báo đã thấy'),
             ),
           if (a['authorId'] == bloc.repository.userId)
-            TextButton(
-              onPressed: () {
+            TextButton.icon(
+              onPressed: () async {
+                final confirmed = await showDialog<bool>(
+                  context: ctx,
+                  builder: (dialogContext) => AlertDialog(
+                    title: const Text('Đã tìm thấy bé?'),
+                    content: Text(
+                      'Xác nhận ${a['pet']?['name'] ?? 'bé'} đã về nhà? Báo cáo sẽ được đóng và gỡ khỏi danh sách SOS đang tìm.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext, false),
+                        child: const Text('Chưa, quay lại'),
+                      ),
+                      FilledButton.icon(
+                        onPressed: () => Navigator.pop(dialogContext, true),
+                        icon: const Icon(Icons.check_circle_outline_rounded),
+                        label: const Text('Đóng báo cáo'),
+                      ),
+                    ],
+                  ),
+                );
+                if (confirmed != true || !ctx.mounted) return;
                 Navigator.pop(ctx);
                 bloc.add(Mutate((r) => r.resolve(a['id'])));
               },
-              child: const Text('Đã tìm thấy bé'),
+              icon: const Icon(Icons.check_circle_outline_rounded),
+              label: const Text('Đã tìm thấy bé'),
             ),
         ],
       ),
