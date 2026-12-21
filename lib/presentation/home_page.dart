@@ -2055,10 +2055,12 @@ class _HomePageState extends State<HomePage> {
         (total, room) => total + ((room['unreadCount'] as num?)?.toInt() ?? 0),
       );
 
-  int _unreadNotifications(AppState state) => state
-      .list('notifications')
-      .where((item) => item['readAt'] == null)
-      .length;
+  int _unreadNotifications(AppState state) =>
+      (state.data['unreadNotificationCount'] as num?)?.toInt() ??
+      state
+          .list('notifications')
+          .where((item) => item['readAt'] == null)
+          .length;
 
   Widget _roomSearchField() => TextField(
     controller: roomSearchController,

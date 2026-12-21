@@ -90,7 +90,9 @@ class _ActivityPageState extends State<ActivityPage> {
             .any((current) => current['id'] == older['id']),
       ),
     ];
-    final unread = notifications.where((item) => item['readAt'] == null).length;
+    final unread =
+        (widget.state.data['unreadNotificationCount'] as num?)?.toInt() ??
+        notifications.where((item) => item['readAt'] == null).length;
     return Scaffold(
       appBar: AppBar(
         title: const Text(

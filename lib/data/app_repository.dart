@@ -220,6 +220,12 @@ class AppRepository implements PetRepository {
     if (demo) {
       await _syncMedicalReminders(List<Json>.from(local['medical'] ?? []));
       final data = jsonDecode(jsonEncode(local)) as Json;
+      data['unreadNotificationCount'] = List<Json>.from(
+        data['notifications'] ?? [],
+      ).where((notification) => notification['readAt'] == null).length;
+      data['notifications'] = List<Json>.from(data['notifications'] ?? [])
+          .take(50)
+          .toList();
       final posts = List<Json>.from(data['posts'] ?? []);
       data['posts'] = posts.take(50).toList();
       data['postsTotal'] = posts.length;
@@ -241,6 +247,7 @@ class AppRepository implements PetRepository {
         'medical': [],
         'rooms': [],
         'notifications': [],
+        'unreadNotificationCount': 0,
       };
     }
     final result = await Future.wait([
@@ -273,6 +280,15 @@ class AppRepository implements PetRepository {
     } on DioException catch (error) {
       if (error.response?.statusCode != 404) rethrow;
     }
+    var unreadNotificationCount = notifications
+        .where((notification) => notification['readAt'] == null)
+        .length;
+    try {
+      final count = await api.dio.get('/notifications/unread-count');
+      unreadNotificationCount = (count.data['count'] as num).toInt();
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 404) rethrow;
+    }
     final profile = Json.from(result[5].data);
     try {
       profile.addAll(await followState(userId!));
@@ -291,6 +307,7 @@ class AppRepository implements PetRepository {
       'medical': result[3].data,
       'rooms': result[4].data,
       'notifications': notifications,
+      'unreadNotificationCount': unreadNotificationCount,
       'profile': profile,
     };
   }

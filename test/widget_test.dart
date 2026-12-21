@@ -241,6 +241,27 @@ void main() {
       isNotNull,
     );
   });
+  test('demo unread count includes the entire notification history', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    repo.local['notifications'] = [
+      for (var index = 0; index < 60; index++)
+        {'id': 'notification-$index', 'readAt': index < 55 ? null : 'read'},
+    ];
+    final loaded = await repo.load();
+    expect(loaded['unreadNotificationCount'], 55);
+    expect((loaded['notifications'] as List).length, 50);
+  });
+  test('production unread count comes from all server notifications', () async {
+    SharedPreferences.setMockInitialValues({'userId': 'user-1'});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs, demo: false);
+    repo.api.dio.httpClientAdapter = _InboxCountAdapter();
+    final data = await repo.load();
+    expect((data['notifications'] as List).length, 50);
+    expect(data['unreadNotificationCount'], 75);
+  });
   test('demo notification pages do not repeat older entries', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -625,6 +646,25 @@ void main() {
     expect(find.textContaining('Quá hạn 1 ngày'), findsOneWidget);
     expect(find.textContaining('Đến hạn ngày mai'), findsOneWidget);
   });
+  testWidgets('activity uses server unread total beyond its first page', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ActivityPage(
+          state: AppState(
+            data: {
+              'notifications': [
+                {'id': 'notification-1', 'readAt': null},
+              ],
+              'unreadNotificationCount': 75,
+            },
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Có 75 thông báo mới'), findsOneWidget);
+  });
   testWidgets('activity loads notifications beyond the first 50', (
     tester,
   ) async {
@@ -748,6 +788,42 @@ void main() {
     );
     expect(find.text('Tin 0'), findsOneWidget);
   });
+}
+
+class _InboxCountAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final path = options.uri.path;
+    final Object body = switch (path) {
+      '/api/v1/posts' => {'items': [], 'total': 0},
+      '/api/v1/users/me' => {'id': 'user-1'},
+      '/api/v1/users/user-1/follow' => {
+        'followingCount': 0,
+        'followerCount': 0,
+        'isFollowing': false,
+      },
+      '/api/v1/notifications' => [
+        for (var index = 0; index < 50; index++)
+          {'id': 'notification-$index', 'readAt': null},
+      ],
+      '/api/v1/notifications/unread-count' => {'count': 75},
+      _ => <Object>[],
+    };
+    return ResponseBody.fromString(
+      jsonEncode(body),
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['application/json'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
 
 class _RecordingAdapter implements HttpClientAdapter {
