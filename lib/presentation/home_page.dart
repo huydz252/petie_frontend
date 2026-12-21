@@ -4443,14 +4443,53 @@ class _PostCarouselState extends State<_PostCarousel> {
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
-      PageView.builder(
-        controller: pageController,
-        itemCount: widget.urls.length,
-        onPageChanged: (page) => setState(() => currentPage = page),
-        itemBuilder: (context, index) =>
-            widget.photoBuilder(widget.urls[index]),
+      ScrollConfiguration(
+        behavior: const _PostCarouselScrollBehavior(),
+        child: PageView.builder(
+          controller: pageController,
+          itemCount: widget.urls.length,
+          onPageChanged: (page) => setState(() => currentPage = page),
+          itemBuilder: (context, index) =>
+              widget.photoBuilder(widget.urls[index]),
+        ),
       ),
       if (widget.urls.length > 1) ...[
+        if (kIsWeb) ...[
+          Positioned(
+            left: 10,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: IconButton.filledTonal(
+                tooltip: 'Ảnh trước',
+                onPressed: currentPage == 0
+                    ? null
+                    : () => pageController.previousPage(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOut,
+                      ),
+                icon: const Icon(Icons.chevron_left_rounded),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 10,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: IconButton.filledTonal(
+                tooltip: 'Ảnh tiếp theo',
+                onPressed: currentPage == widget.urls.length - 1
+                    ? null
+                    : () => pageController.nextPage(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOut,
+                      ),
+                icon: const Icon(Icons.chevron_right_rounded),
+              ),
+            ),
+          ),
+        ],
         Positioned(
           top: 12,
           right: 12,
@@ -4498,4 +4537,14 @@ class _PostCarouselState extends State<_PostCarousel> {
       ],
     ],
   );
+}
+
+class _PostCarouselScrollBehavior extends MaterialScrollBehavior {
+  const _PostCarouselScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => {
+    ...super.dragDevices,
+    PointerDeviceKind.mouse,
+  };
 }
