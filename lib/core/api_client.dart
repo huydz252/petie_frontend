@@ -2,7 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiClient {
-  static const defaultApiUrl = 'http://13.212.26.2/api/v1';
+  static const defaultApiUrl = 'https://petie-api.duckdns.org/api/v1';
   final Dio dio;
   final SharedPreferences prefs;
   Future<String?>? _refreshing;

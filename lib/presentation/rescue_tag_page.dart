@@ -13,7 +13,7 @@ String? rescueTagLink(String code) {
   const configured = String.fromEnvironment('WEB_URL');
   final base = configured.isNotEmpty
       ? Uri.tryParse(configured)
-      : (kIsWeb ? Uri.base : null);
+      : (kIsWeb ? Uri.base : Uri.parse('https://petie-frontend.onrender.com/'));
   if (base == null || !base.hasScheme || base.host.isEmpty) return null;
   return base
       .replace(queryParameters: {'petTag': code})
