@@ -335,6 +335,15 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<Json> postDetail(String id) async {
+    if (!demo) {
+      return Json.from((await api.dio.get('/posts/$id')).data as Map);
+    }
+    return List<Json>.from(local['posts'] ?? [])
+        .firstWhere((post) => post['id'] == id);
+  }
+
+  @override
   Future<void> authenticate(String email, String password, String? name) async {
     final response = await api.dio.post(
       '/auth/${name == null ? 'login' : 'register'}',

@@ -156,9 +156,13 @@ class _ActivityPageState extends State<ActivityPage> {
             const _Label('Dành cho bạn'),
             ...notifications.map(
               (item) => _activityTile(
-                icon: item['kind'] == 'CHAT_MESSAGE'
-                    ? Icons.chat_bubble_rounded
-                    : Icons.pets_rounded,
+                icon: switch (item['kind']) {
+                  'CHAT_MESSAGE' ||
+                  'POST_COMMENT' ||
+                  'COMMENT_REPLY' => Icons.chat_bubble_rounded,
+                  'POST_LIKE' || 'COMMENT_LIKE' => Icons.favorite_rounded,
+                  _ => Icons.pets_rounded,
+                },
                 title: item['title']?.toString() ?? 'Hoạt động mới',
                 subtitle: item['body']?.toString() ?? '',
                 color:

@@ -355,6 +355,33 @@ void main() {
     expect(requestedUri?.path, '/api/v1/posts');
     expect(requestedUri?.queryParameters, {'page': '2', 'limit': '50'});
   });
+  test('post notifications can fetch an older post by ID', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final demo = AppRepository(prefs);
+    demo.local['posts'] = [
+      for (var index = 0; index < 51; index++)
+        {'id': 'post-$index', 'caption': 'Bài $index'},
+    ];
+    expect((await demo.postDetail('post-50'))['caption'], 'Bài 50');
+
+    final production = AppRepository(prefs, demo: false);
+    Uri? requestedUri;
+    production.api.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          requestedUri = options.uri;
+          handler.next(options);
+        },
+      ),
+    );
+    production.api.dio.httpClientAdapter = _RecordingAdapter(
+      [],
+      response: '{"id":"post-50","caption":"Bài 50","comments":[]}',
+    );
+    expect((await production.postDetail('post-50'))['id'], 'post-50');
+    expect(requestedUri?.path, '/api/v1/posts/post-50');
+  });
   testWidgets('feed reveals a load-more control for the 51st post', (
     tester,
   ) async {

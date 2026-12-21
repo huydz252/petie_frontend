@@ -3,6 +3,7 @@ typedef Json = Map<String, dynamic>;
 abstract class PetRepository {
   Future<Json> load();
   Future<Json> feedPage(int page, {int limit = 50});
+  Future<Json> postDetail(String id);
   Future<void> authenticate(String email, String password, String? name);
   Future<void> logout();
   Future<void> create(String resource, Json data);

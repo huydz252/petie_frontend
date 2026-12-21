@@ -540,6 +540,13 @@ class _HomePageState extends State<HomePage> {
         }
       } else if (item['kind'] == 'SOS_SIGHTING') {
         _openSosNotification(state, referenceId, inline: inline);
+      } else if (const {
+        'POST_LIKE',
+        'POST_COMMENT',
+        'COMMENT_REPLY',
+        'COMMENT_LIKE',
+      }.contains(item['kind'])) {
+        _openPostNotification(referenceId, inline: inline);
       }
     },
     onMedicalSelected: (item) {
@@ -572,6 +579,30 @@ class _HomePageState extends State<HomePage> {
       }
     },
   );
+
+  Future<void> _openPostNotification(
+    String? postId, {
+    required bool inline,
+  }) async {
+    if (postId == null) return;
+    try {
+      final post = await bloc.repository.postDetail(postId);
+      if (!mounted) return;
+      if (inline) {
+        setState(() => tab = 0);
+      } else {
+        Navigator.pop(context);
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _comments(post);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không tìm thấy bài viết này.')),
+      );
+    }
+  }
 
   Future<void> _openSosNotification(
     AppState state,
