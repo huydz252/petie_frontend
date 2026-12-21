@@ -5,4 +5,7 @@ services:
     branch: qhuy
     buildCommand: bash deploy/render-build.sh
     staticPublishPath: ./build/web
-    autoDeployTrigger: off
+    autoDeployTrigger: "off"
+    envVars:
+      - key: DEMO_MODE
+        value: "true"

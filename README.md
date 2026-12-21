@@ -36,7 +36,9 @@ Trên web, liên kết QR tự dùng địa chỉ trang đang mở. Bản web th
 
 ### Đưa web lên Render
 
-Repo frontend có `render.yaml` cho Render Static Site trên nhánh `qhuy`, build bằng `deploy/render-build.sh` và xuất `build/web`. Script tự cài Flutter 3.47.4 từ repo Flutter chính thức; không dùng Docker. Trước khi deploy, đặt biến môi trường Render `API_URL=https://<domain-backend>/api/v1` và `CARTO_BASEMAP_API_KEY` nếu dùng bản đồ. Build sẽ từ chối `API_URL` HTTP vì trình duyệt không cho trang HTTPS gọi API HTTP. Bản web dùng chính địa chỉ Render HTTPS để tạo liên kết QR. Backend EC2 phải cập nhật `CORS_ORIGIN` với địa chỉ Render này, chạy migration và restart trước khi dùng tính năng thật. `autoDeployTrigger` đang tắt để bạn chủ động deploy sau khi backend sẵn sàng.
+Repo frontend có `render.yaml` cho Render Static Site trên nhánh `qhuy`, build bằng `deploy/render-build.sh` và xuất `build/web`. Script tự cài Flutter 3.47.4 từ repo Flutter chính thức; không dùng Docker. Ban đầu `DEMO_MODE=true`, nên bạn có thể deploy web trước khi cập nhật EC2. Demo chỉ lưu dữ liệu trong trình duyệt của từng người: tin báo từ người quét QR **không đến được thiết bị của chủ nuôi**.
+
+Khi backend EC2 đã cập nhật migration, có HTTPS và `CORS_ORIGIN` cho domain Render: đổi `DEMO_MODE` thành `false` trong `render.yaml`, cấu hình biến môi trường Render `API_URL=https://<domain-backend>/api/v1`, rồi redeploy. Script sẽ từ chối `API_URL` HTTP vì trình duyệt không cho trang HTTPS gọi API HTTP. `CARTO_BASEMAP_API_KEY` có thể đặt thêm nếu dùng bản đồ. `autoDeployTrigger` đang tắt để bạn chủ động deploy.
 
 Các tab: Bảng tin, Thú cưng, SOS, Sổ y tế, Tin nhắn. Chạm avatar ở bảng tin để chọn bé được gắn thẻ khi đăng bài. SOS demo là dữ liệu minh họa, không phải báo cáo cứu hộ ngoài đời.
 
