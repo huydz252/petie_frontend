@@ -131,6 +131,20 @@ class _ActivityPageState extends State<ActivityPage> {
             .any((current) => current['id'] == older['id']),
       ),
     ];
+    final visibleNotifications = notifications
+        .where((item) => item['kind'] != 'CHAT_MESSAGE')
+        .toList();
+    final seenPeople = <String>{};
+    final recentRooms = rooms.where((room) {
+      final otherUserId = room['otherUserId']?.toString();
+      final name = room['name']?.toString().trim().toLowerCase();
+      final key = otherUserId != null && otherUserId.isNotEmpty
+          ? 'user:$otherUserId'
+          : name != null && name.isNotEmpty
+          ? 'name:$name'
+          : 'room:${room['id']}';
+      return seenPeople.add(key);
+    }).toList();
     final unread =
         (widget.state.data['unreadNotificationCount'] as num?)?.toInt() ??
         notifications
@@ -152,9 +166,9 @@ class _ActivityPageState extends State<ActivityPage> {
         children: [
           _hero((unread - _locallyReadIds.length).clamp(0, unread)),
           const SizedBox(height: 20),
-          if (notifications.isNotEmpty) ...[
+          if (visibleNotifications.isNotEmpty) ...[
             const _Label('Dành cho bạn'),
-            ...notifications.map(
+            ...visibleNotifications.map(
               (item) => _activityTile(
                 icon: switch (item['kind']) {
                   'CHAT_MESSAGE' ||
@@ -223,9 +237,9 @@ class _ActivityPageState extends State<ActivityPage> {
               ),
             ),
           ],
-          if (rooms.isNotEmpty) ...[
+          if (recentRooms.isNotEmpty) ...[
             const _Label('Tin nhắn'),
-            ...rooms.map(
+            ...recentRooms.map(
               (room) => _activityTile(
                 icon: Icons.chat_bubble_rounded,
                 title: room['name'] ?? 'Trò chuyện',
