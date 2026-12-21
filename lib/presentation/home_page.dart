@@ -3716,15 +3716,23 @@ class _ChatPageState extends State<ChatPage> {
             child: const Icon(Icons.pets, color: Colors.white, size: 18),
           ),
           const SizedBox(width: 10),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(widget.room['name'] ?? 'Trò chuyện'),
-              const Text(
-                'Cuộc trò chuyện của bạn',
-                style: TextStyle(fontSize: 11, color: Color(0xFF777777)),
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.room['name'] ?? 'Trò chuyện',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const Text(
+                  'Cuộc trò chuyện của bạn',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: Color(0xFF777777)),
+                ),
+              ],
+            ),
           ),
         ],
       ),

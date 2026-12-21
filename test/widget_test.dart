@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'dart:typed_data';
+import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
@@ -11,6 +12,7 @@ import 'package:petie/data/app_repository.dart';
 import 'package:petie/presentation/widgets/sos_map.dart';
 import 'package:petie/presentation/explore_page.dart';
 import 'package:petie/presentation/activity_page.dart';
+import 'package:petie/presentation/home_page.dart';
 import 'package:petie/presentation/app_bloc.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -610,6 +612,60 @@ void main() {
     await tester.tap(find.byTooltip('Xóa tìm kiếm'));
     await tester.pump();
     expect(find.text('Cộng đồng cứu hộ'), findsOneWidget);
+  });
+  testWidgets('chat opens messages older than the newest 50', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    repo.local['messages']['r1'] = [
+      for (var index = 0; index < 65; index++)
+        {
+          'id': 'message-$index',
+          'content': 'Tin $index',
+          'senderId': 'neighbor',
+          'createdAt': DateTime(
+            2026,
+            12,
+            20,
+          ).add(Duration(minutes: index)).toIso8601String(),
+        },
+    ];
+    await prefs.setString('demoData', jsonEncode(repo.local));
+    await tester.pumpWidget(PetieApp(prefs: prefs, demoMode: true));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byIcon(Icons.chat_bubble_outline),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cộng đồng cứu hộ').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatPage), findsOneWidget);
+    expect(find.byType(Scrollable), findsWidgets);
+    expect(find.text('Tin 64'), findsOneWidget);
+    final messageList = find.descendant(
+      of: find.byType(ChatPage),
+      matching: find.byType(Scrollable),
+    ).first;
+    await tester.scrollUntilVisible(
+      find.text('Xem tin nhắn cũ'),
+      -600,
+      scrollable: messageList,
+    );
+    await tester.tap(find.text('Xem tin nhắn cũ'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Tin 0'),
+      -300,
+      scrollable: messageList,
+    );
+    expect(find.text('Tin 0'), findsOneWidget);
   });
 }
 
