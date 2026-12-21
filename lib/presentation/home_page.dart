@@ -3204,7 +3204,8 @@ class _HomePageState extends State<HomePage> {
       }
     }
 
-    showDialog<void>(
+    late final Future<void> dialogClosed;
+    dialogClosed = showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, updateDialog) => AlertDialog(
@@ -3446,16 +3447,15 @@ class _HomePageState extends State<HomePage> {
                           );
                         }
                         if (!mounted || !dialogContext.mounted) return;
+                        await bloc.repository.create('posts', {
+                          'caption': caption,
+                          'mediaUrls': mediaUrls,
+                          'petIds': [?selectedPetId],
+                        });
+                        if (!mounted || !dialogContext.mounted) return;
                         Navigator.pop(dialogContext);
-                        bloc.add(
-                          Mutate(
-                            (repository) => repository.create('posts', {
-                              'caption': caption,
-                              'mediaUrls': mediaUrls,
-                              'petIds': [?selectedPetId],
-                            }),
-                          ),
-                        );
+                        await dialogClosed;
+                        if (mounted) bloc.add(LoadApp());
                       } catch (error) {
                         updateDialog(() {
                           saving = false;
@@ -3469,7 +3469,8 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
       ),
-    ).whenComplete(captionController.dispose);
+    );
+    dialogClosed.whenComplete(captionController.dispose);
   }
 
   Widget _exploreView(AppState state) => ExplorePage(
