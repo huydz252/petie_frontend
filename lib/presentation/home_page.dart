@@ -2387,6 +2387,9 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _reportSighting(Json alert) async {
     try {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Đang xác định vị trí để gửi tin báo…')),
+      );
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
@@ -2395,7 +2398,7 @@ class _HomePageState extends State<HomePage> {
           permission == LocationPermission.deniedForever) {
         throw Exception('Cần cấp quyền vị trí để gửi tin báo đã thấy');
       }
-      final position = await Geolocator.getCurrentPosition();
+      final position = await _getSosPosition();
       if (!mounted) return;
       _form(
         'Báo đã nhìn thấy ${alert['pet']?['name'] ?? 'bé'}',
@@ -2418,9 +2421,28 @@ class _HomePageState extends State<HomePage> {
       );
     } catch (error) {
       if (mounted) {
+        final message = error.toString().replaceFirst('Exception: ', '');
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('$error')));
+            .showSnackBar(SnackBar(content: Text(message)));
       }
+    }
+  }
+
+  Future<Position> _getSosPosition() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      throw Exception('Hãy bật dịch vụ vị trí của điện thoại rồi thử lại.');
+    }
+    try {
+      return await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+    } on TimeoutException {
+      throw Exception(
+        'Chưa lấy được GPS sau 15 giây. Hãy bật vị trí và thử lại ở nơi thoáng hơn.',
+      );
     }
   }
 
@@ -3933,7 +3955,7 @@ class _HomePageState extends State<HomePage> {
           permission == LocationPermission.deniedForever) {
         throw Exception('Cần cấp quyền vị trí để tạo báo cáo SOS');
       }
-      final position = await Geolocator.getCurrentPosition();
+      final position = await _getSosPosition();
       if (!mounted) return;
       _form(
         'Báo thú cưng thất lạc',
