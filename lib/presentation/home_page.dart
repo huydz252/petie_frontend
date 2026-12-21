@@ -90,6 +90,7 @@ class _HomePageState extends State<HomePage> {
   String sosQuery = '';
   bool sosRewardOnly = false;
   bool sosSavedOnly = false;
+  bool sosNearestFirst = false;
   String? savedSosUserId;
   final Set<String> savedSosIds = {};
   String species = 'ALL';
@@ -1853,7 +1854,15 @@ class _HomePageState extends State<HomePage> {
       ].whereType<Object>().join(' ').toLowerCase();
       return searchable.contains(query);
     }).toList();
-    alerts.sort((a, b) => _sosCreatedAt(b).compareTo(_sosCreatedAt(a)));
+    alerts.sort((a, b) {
+      if (sosNearestFirst) {
+        final distanceA = _sosDistanceMeters(s, a) ?? double.infinity;
+        final distanceB = _sosDistanceMeters(s, b) ?? double.infinity;
+        final distanceOrder = distanceA.compareTo(distanceB);
+        if (distanceOrder != 0) return distanceOrder;
+      }
+      return _sosCreatedAt(b).compareTo(_sosCreatedAt(a));
+    });
     return RefreshIndicator(
       onRefresh: _refreshSos,
       child: ListView(
@@ -1908,14 +1917,36 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilterChip(
-              avatar: const Icon(Icons.bookmark_rounded, size: 18),
-              label: const Text('Tin đã lưu'),
-              selected: sosSavedOnly,
-              onSelected: (value) => setState(() => sosSavedOnly = value),
-            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              FilterChip(
+                avatar: const Icon(Icons.bookmark_rounded, size: 18),
+                label: const Text('Tin đã lưu'),
+                selected: sosSavedOnly,
+                onSelected: (value) => setState(() => sosSavedOnly = value),
+              ),
+              ChoiceChip(
+                avatar: const Icon(Icons.schedule_rounded, size: 18),
+                label: const Text('Mới nhất'),
+                selected: !sosNearestFirst,
+                onSelected: (_) => setState(() => sosNearestFirst = false),
+              ),
+              Tooltip(
+                message: s.data['hasLocation'] == true
+                    ? 'Sắp xếp theo khoảng cách gần đúng'
+                    : 'Cập nhật vị trí để sắp xếp theo khoảng cách',
+                child: ChoiceChip(
+                  avatar: const Icon(Icons.near_me_outlined, size: 18),
+                  label: const Text('Gần tôi'),
+                  selected: sosNearestFirst,
+                  onSelected: s.data['hasLocation'] == true
+                      ? (_) => setState(() => sosNearestFirst = true)
+                      : null,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           ...alerts.map(
@@ -1951,6 +1982,7 @@ class _HomePageState extends State<HomePage> {
                                   true
                               ? a['lastSeenAddress'].toString()
                               : 'Chủ chưa thêm địa chỉ chi tiết',
+                          _sosDistanceLabel(s, a) ?? '',
                           _sosAge(a['createdAt']),
                         ].where((part) => part.isNotEmpty).join(' · '),
                       ),
@@ -2110,6 +2142,36 @@ class _HomePageState extends State<HomePage> {
   DateTime _sosCreatedAt(Json alert) =>
       DateTime.tryParse(alert['createdAt']?.toString() ?? '') ??
       DateTime.fromMillisecondsSinceEpoch(0);
+
+  double? _sosDistanceMeters(AppState state, Json alert) {
+    if (state.data['hasLocation'] != true) return null;
+    final centerLat = (state.data['centerLat'] as num?)?.toDouble();
+    final centerLng = (state.data['centerLng'] as num?)?.toDouble();
+    final lostLat = (alert['lostLatitude'] as num?)?.toDouble();
+    final lostLng = (alert['lostLongitude'] as num?)?.toDouble();
+    if (centerLat == null ||
+        centerLng == null ||
+        lostLat == null ||
+        lostLng == null) {
+      return null;
+    }
+    if (![
+      centerLat,
+      centerLng,
+      lostLat,
+      lostLng,
+    ].every((value) => value.isFinite)) {
+      return null;
+    }
+    return Geolocator.distanceBetween(centerLat, centerLng, lostLat, lostLng);
+  }
+
+  String? _sosDistanceLabel(AppState state, Json alert) {
+    final meters = _sosDistanceMeters(state, alert);
+    if (meters == null) return null;
+    if (meters < 1000) return '≈ ${meters.round()} m';
+    return '≈ ${(meters / 1000).toStringAsFixed(1)} km';
+  }
 
   bool _isStaleSos(Json alert) {
     final createdAt = DateTime.tryParse(alert['createdAt']?.toString() ?? '');

@@ -259,6 +259,9 @@ class AppRepository implements PetRepository {
     if (demo) {
       await _syncMedicalReminders(List<Json>.from(local['medical'] ?? []));
       final data = jsonDecode(jsonEncode(local)) as Json;
+      data['hasLocation'] =
+          prefs.getDouble('latitude') != null &&
+          prefs.getDouble('longitude') != null;
       data['unreadNotificationCount'] = List<Json>.from(
         data['notifications'] ?? [],
       ).where((notification) => notification['readAt'] == null).length;
@@ -338,6 +341,9 @@ class AppRepository implements PetRepository {
     return {
       'centerLat': prefs.getDouble('latitude') ?? 10.7769,
       'centerLng': prefs.getDouble('longitude') ?? 106.7009,
+      'hasLocation':
+          prefs.getDouble('latitude') != null &&
+          prefs.getDouble('longitude') != null,
       'pets': result[0].data,
       'posts': result[1].data['items'],
       'postsTotal': result[1].data['total'],
