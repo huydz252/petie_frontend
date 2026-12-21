@@ -3185,8 +3185,8 @@ class _HomePageState extends State<HomePage> {
           return;
         }
         final bytes = await video.readAsBytes();
-        if (bytes.length > 12 * 1024 * 1024) {
-          updateDialog(() => errorMessage = 'Video MP4 cần nhỏ hơn 12 MB.');
+        if (bytes.length > 25 * 1024 * 1024) {
+          updateDialog(() => errorMessage = 'Video MP4 cần nhỏ hơn 25 MB.');
           return;
         }
         updateDialog(() {
@@ -3373,7 +3373,7 @@ class _HomePageState extends State<HomePage> {
                     OutlinedButton.icon(
                       onPressed: saving ? null : () => pickVideo(updateDialog),
                       icon: const Icon(Icons.video_library_outlined),
-                      label: const Text('Thêm video MP4 (tối đa 12 MB)'),
+                      label: const Text('Thêm video MP4 (tối đa 25 MB)'),
                     ),
                     if (errorMessage != null) ...[
                       const SizedBox(height: 8),

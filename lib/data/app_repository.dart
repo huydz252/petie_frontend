@@ -698,8 +698,8 @@ class AppRepository implements PetRepository {
 
   @override
   Future<String> uploadVideo(List<int> bytes) async {
-    if (bytes.length > 12 * 1024 * 1024) {
-      throw Exception('Video MP4 cần nhỏ hơn 12 MB');
+    if (bytes.length > 25 * 1024 * 1024) {
+      throw Exception('Video MP4 cần nhỏ hơn 25 MB');
     }
     if (demo) return 'data:video/mp4;base64,${base64Encode(bytes)}';
     final result = await api.dio.post(
