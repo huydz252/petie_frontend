@@ -643,6 +643,7 @@ class _HomePageState extends State<HomePage> {
               builder: (_) => RescueTagOwnerPage(
                 repository: bloc.repository,
                 pet: pets.first,
+                onMessage: (userId, name) => _startChat(userId, name: name),
               ),
             ),
           );
@@ -1614,6 +1615,8 @@ class _HomePageState extends State<HomePage> {
                             builder: (_) => RescueTagOwnerPage(
                               repository: bloc.repository,
                               pet: p,
+                              onMessage: (userId, name) =>
+                                  _startChat(userId, name: name),
                             ),
                           ),
                         ),

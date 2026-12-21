@@ -35,9 +35,11 @@ class RescueTagOwnerPage extends StatefulWidget {
     super.key,
     required this.repository,
     required this.pet,
+    required this.onMessage,
   });
   final PetRepository repository;
   final Json pet;
+  final Future<void> Function(String userId, String? name) onMessage;
 
   @override
   State<RescueTagOwnerPage> createState() => _RescueTagOwnerPageState();
@@ -207,11 +209,30 @@ class _RescueTagOwnerPageState extends State<RescueTagOwnerPage> {
                       children: snapshot.data!.map((report) {
                         final lat = report['latitude'] as num?;
                         final lon = report['longitude'] as num?;
+                        final reporter = report['reporter'] is Map
+                            ? Map<String, dynamic>.from(
+                                report['reporter'] as Map,
+                              )
+                            : null;
+                        final reporterId = report['reporterId']?.toString();
+                        final canMessage =
+                            reporterId != null &&
+                            reporterId.isNotEmpty &&
+                            reporterId != widget.repository.userId;
+                        final avatarUrl = reporter?['avatarUrl']?.toString();
                         return Card(
                           child: ListTile(
-                            leading: const Icon(
-                              Icons.location_on_outlined,
-                              color: _pink,
+                            leading: CircleAvatar(
+                              backgroundImage:
+                                  avatarUrl == null || avatarUrl.isEmpty
+                                  ? null
+                                  : NetworkImage(publicMediaUrl(avatarUrl)),
+                              child: avatarUrl == null || avatarUrl.isEmpty
+                                  ? const Icon(
+                                      Icons.location_on_outlined,
+                                      color: _pink,
+                                    )
+                                  : null,
                             ),
                             title: Text(
                               (report['note']?.toString().isNotEmpty ?? false)
@@ -219,9 +240,31 @@ class _RescueTagOwnerPageState extends State<RescueTagOwnerPage> {
                                   : 'Có người đã gửi vị trí',
                             ),
                             subtitle: Text(
-                              '${_reportTime(report['createdAt'])}${lat != null && lon != null ? '\nVị trí: ${lat.toStringAsFixed(5)}, ${lon.toStringAsFixed(5)} · chạm để sao chép' : ''}',
+                              [
+                                if (reporter?['fullName'] != null)
+                                  'Người gửi: ${reporter!['fullName']}',
+                                _reportTime(report['createdAt']),
+                                if (lat != null && lon != null)
+                                  'Vị trí: ${lat.toStringAsFixed(5)}, ${lon.toStringAsFixed(5)}',
+                              ].where((line) => line.isNotEmpty).join('\n'),
                             ),
-                            onTap: lat == null || lon == null
+                            trailing: canMessage
+                                ? const Icon(
+                                    Icons.chat_bubble_outline,
+                                    color: _pink,
+                                  )
+                                : lat != null && lon != null
+                                ? const Icon(Icons.copy_rounded)
+                                : null,
+                            onTap: canMessage
+                                ? () async {
+                                    final onMessage = widget.onMessage;
+                                    final reporterName = reporter?['fullName']
+                                        ?.toString();
+                                    Navigator.of(context).pop();
+                                    await onMessage(reporterId, reporterName);
+                                  }
+                                : lat == null || lon == null
                                 ? null
                                 : () async {
                                     await Clipboard.setData(
@@ -258,6 +301,7 @@ class PublicRescueTagPage extends StatefulWidget {
     required this.repository,
     required this.code,
   });
+
   final PetRepository repository;
   final String code;
 
