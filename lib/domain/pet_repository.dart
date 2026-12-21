@@ -39,6 +39,7 @@ abstract class PetRepository {
   Future<Json> followState(String userId);
   Future<Json> setFollowing(String userId, bool following);
   Future<Json> search(String query, {int page = 1});
+  Future<List<Json>> suggestedUsers();
   Future<Json> publicProfile(String userId);
   Future<List<Json>> messages(String roomId);
   Future<Json> messagePage(String roomId, {String? cursor, int limit = 50});

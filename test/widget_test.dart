@@ -446,6 +446,8 @@ void main() {
       600,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('Xem thêm bài viết'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Xem thêm bài viết'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(

@@ -5,7 +5,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../domain/pet_repository.dart';
+import '../core/media_url.dart';
 import 'app_bloc.dart';
+import 'public_profile_page.dart';
 
 const _coral = Color(0xFFC13584);
 
@@ -35,6 +37,24 @@ class _ExplorePageState extends State<ExplorePage> {
   bool _searchLoading = false;
   int _requestSerial = 0;
   int _searchPage = 1;
+  List<Json> _suggestedAccounts = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSuggestions();
+  }
+
+  Future<void> _loadSuggestions() async {
+    try {
+      final users = await widget.repository?.suggestedUsers();
+      if (mounted && users != null) {
+        setState(() => _suggestedAccounts = users);
+      }
+    } catch (_) {
+      // Older servers may not expose suggestions yet; search remains available.
+    }
+  }
 
   void _onSearchChanged(String value) {
     _searchDebounce?.cancel();
@@ -138,7 +158,7 @@ class _ExplorePageState extends State<ExplorePage> {
       authorPosts.putIfAbsent(key, () => []).add(post);
     }
     final accounts = normalized.isEmpty
-        ? <Json>[]
+        ? _suggestedAccounts
         : _remoteResults == null
         ? authorPosts.values
               .take(5)
@@ -218,8 +238,8 @@ class _ExplorePageState extends State<ExplorePage> {
                   style: const TextStyle(color: Colors.redAccent),
                 ),
               if (accounts.isNotEmpty) ...[
-                const Text(
-                  'Tài khoản',
+                Text(
+                  normalized.isEmpty ? 'Gợi ý theo dõi' : 'Tài khoản',
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 8),
@@ -381,27 +401,16 @@ class _ExplorePageState extends State<ExplorePage> {
     final repository = widget.repository;
     final accountId = author['id']?.toString();
     if (repository?.demo == false && accountId != null) {
-      try {
-        final profile = await repository!.publicProfile(accountId);
-        author = profile;
-        posts = List<Json>.from(profile['posts'] ?? [])
-            .map(
-              (post) => {
-                ...post,
-                'author': {
-                  'id': profile['id'],
-                  'fullName': profile['fullName'],
-                  'avatarUrl': profile['avatarUrl'],
-                },
-              },
-            )
-            .toList();
-      } catch (_) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Không tải được hồ sơ đầy đủ.')),
-        );
-      }
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => PublicProfilePage(
+            repository: repository!,
+            userId: accountId,
+            onPostSelected: widget.onPostSelected,
+          ),
+        ),
+      );
+      return;
     }
     if (!mounted) return;
     final authorId =
@@ -555,7 +564,7 @@ class _ExplorePageState extends State<ExplorePage> {
           child: Icon(Icons.pets, color: _coral),
         )
       : CachedNetworkImage(
-          imageUrl: url.toString(),
+          imageUrl: publicMediaUrl(url.toString()),
           fit: BoxFit.cover,
           placeholder: (_, _) => const ColoredBox(
             color: Color(0xFF282428),

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../domain/pet_repository.dart';
+import '../core/media_url.dart';
 
 const _pink = Color(0xFFC13584);
 
@@ -361,7 +362,9 @@ class _PublicRescueTagPageState extends State<PublicRescueTagPage> {
                           backgroundImage:
                               (data['avatarUrl']?.toString().isNotEmpty ??
                                   false)
-                              ? NetworkImage(data['avatarUrl'].toString())
+                              ? NetworkImage(
+                                  publicMediaUrl(data['avatarUrl'].toString()),
+                                )
                               : null,
                           child: data['avatarUrl'] == null
                               ? const Icon(Icons.pets, size: 44)

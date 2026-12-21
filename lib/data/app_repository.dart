@@ -190,14 +190,48 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<List<Json>> suggestedUsers() async {
+    if (demo) {
+      final seen = <String>{};
+      return List<Json>.from(local['posts'] ?? [])
+          .map((post) => post['author'])
+          .whereType<Map>()
+          .map(
+            (author) => {
+              ...Json.from(author),
+              'id': author['id'] ?? 'demo:${author['fullName']}',
+            },
+          )
+          .where(
+            (author) =>
+                author['id'] != userId && seen.add(author['id'].toString()),
+          )
+          .take(10)
+          .toList();
+    }
+    return List<Json>.from((await api.dio.get('/users/suggested')).data);
+  }
+
+  @override
   Future<Json> publicProfile(String targetId) async {
     if (!demo) {
       return Json.from((await api.dio.get('/users/$targetId/profile')).data);
     }
+    final name = targetId.startsWith('demo:') ? targetId.substring(5) : null;
     final posts = List<Json>.from(local['posts'] ?? [])
-        .where((post) => post['author']?['id'] == targetId)
+        .where(
+          (post) =>
+              post['author']?['id'] == targetId ||
+              (name != null && post['author']?['fullName'] == name),
+        )
         .toList();
-    return {'id': targetId, 'posts': posts, 'postCount': posts.length};
+    return {
+      'id': targetId,
+      'fullName': name ?? '',
+      'posts': posts,
+      'postCount': posts.length,
+      'petCount': 0,
+    };
   }
 
   @override

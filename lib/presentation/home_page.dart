@@ -2,6 +2,7 @@ import 'widgets/sos_map.dart';
 import 'activity_page.dart';
 import 'explore_page.dart';
 import 'profile_page.dart';
+import 'public_profile_page.dart';
 import 'rescue_tag_page.dart';
 
 import 'package:lottie/lottie.dart';
@@ -14,6 +15,7 @@ import 'package:geolocator/geolocator.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -21,6 +23,7 @@ import 'package:video_player/video_player.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../domain/pet_repository.dart';
+import '../core/media_url.dart';
 import 'app_bloc.dart';
 
 const coral = Color(0xFFC13584);
@@ -88,6 +91,40 @@ class _HomePageState extends State<HomePage> {
   String? selectedPet;
   final Set<String> viewedStories = {};
   AppBloc get bloc => context.read<AppBloc>();
+
+  void _refreshFeed() {
+    setState(() {
+      tab = 0;
+      species = 'ALL';
+    });
+    bloc.add(LoadApp());
+  }
+
+  void _openPostAuthor(Json post, {BuildContext? overlayContext}) {
+    final author = post['author'] as Map?;
+    final id =
+        (post['authorId'] ?? author?['id'])?.toString() ??
+        (bloc.repository.demo && author?['fullName'] != null
+            ? 'demo:${author!['fullName']}'
+            : null);
+    if (id == null || id.isEmpty) return;
+    if (overlayContext != null) Navigator.of(overlayContext).pop();
+    if (id == bloc.repository.userId) {
+      _openProfile(bloc.state);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PublicProfilePage(
+          repository: bloc.repository,
+          userId: id,
+          onPostSelected: _comments,
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     roomSearchController.dispose();
@@ -116,48 +153,51 @@ class _HomePageState extends State<HomePage> {
             ? null
             : AppBar(
                 toolbarHeight: 64,
-                title: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 38,
-                        decoration: const BoxDecoration(
-                          borderRadius: BorderRadius.all(Radius.circular(12)),
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
+                title: InkWell(
+                  onTap: _refreshFeed,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: const BoxDecoration(
+                            borderRadius: BorderRadius.all(Radius.circular(12)),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [instaPurple, coral, instaOrange],
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.pets_rounded,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        ShaderMask(
+                          blendMode: BlendMode.srcIn,
+                          shaderCallback: (bounds) => const LinearGradient(
                             colors: [instaPurple, coral, instaOrange],
+                          ).createShader(bounds),
+                          child: const Text(
+                            'petie',
+                            style: TextStyle(
+                              fontSize: 29,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -1.3,
+                            ),
                           ),
                         ),
-                        child: const Icon(
-                          Icons.pets_rounded,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(width: 9),
-                      ShaderMask(
-                        blendMode: BlendMode.srcIn,
-                        shaderCallback: (bounds) => const LinearGradient(
-                          colors: [instaPurple, coral, instaOrange],
-                        ).createShader(bounds),
-                        child: const Text(
-                          'petie',
-                          style: TextStyle(
-                            fontSize: 29,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -1.3,
+                        const SizedBox(width: 12),
+                        if (bloc.repository.demo && !compactToolbar)
+                          const Chip(
+                            label: Text('DEMO', style: TextStyle(fontSize: 10)),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      if (bloc.repository.demo && !compactToolbar)
-                        const Chip(
-                          label: Text('DEMO', style: TextStyle(fontSize: 10)),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 actions: [
@@ -347,7 +387,13 @@ class _HomePageState extends State<HomePage> {
             ? null
             : NavigationBar(
                 selectedIndex: tab < 5 ? tab : 0,
-                onDestinationSelected: (value) => setState(() => tab = value),
+                onDestinationSelected: (value) {
+                  if (value == 0) {
+                    _refreshFeed();
+                  } else {
+                    setState(() => tab = value);
+                  }
+                },
                 labelBehavior:
                     NavigationDestinationLabelBehavior.onlyShowSelected,
                 destinations: [
@@ -385,7 +431,7 @@ class _HomePageState extends State<HomePage> {
   );
   Widget _desktopSidebar(AppState state) {
     final entries = <(IconData, String, VoidCallback, bool)>[
-      (Icons.home_rounded, 'Bảng tin', () => setState(() => tab = 0), tab == 0),
+      (Icons.home_rounded, 'Bảng tin', _refreshFeed, tab == 0),
       (Icons.search_rounded, 'Khám phá', () => _openExplore(state), tab == 5),
       (Icons.pets_rounded, 'Thú cưng', () => setState(() => tab = 1), tab == 1),
       (Icons.radar_rounded, 'SOS', () => setState(() => tab = 2), tab == 2),
@@ -1167,6 +1213,7 @@ class _HomePageState extends State<HomePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ListTile(
+          onTap: () => _openPostAuthor(p),
           leading: Container(
             padding: const EdgeInsets.all(2.5),
             decoration: const BoxDecoration(
@@ -1175,10 +1222,17 @@ class _HomePageState extends State<HomePage> {
                 colors: [instaPurple, coral, instaOrange],
               ),
             ),
-            child: const CircleAvatar(
+            child: CircleAvatar(
               radius: 19,
-              backgroundColor: Color(0xFFFFF5F8),
-              child: Icon(Icons.pets, color: coral),
+              backgroundColor: const Color(0xFFFFF5F8),
+              backgroundImage: p['author']?['avatarUrl'] is String
+                  ? NetworkImage(
+                      publicMediaUrl(p['author']['avatarUrl'].toString()),
+                    )
+                  : null,
+              child: p['author']?['avatarUrl'] is String
+                  ? null
+                  : const Icon(Icons.pets, color: coral),
             ),
           ),
           title: Text(
@@ -1189,13 +1243,11 @@ class _HomePageState extends State<HomePage> {
             'Khoảnh khắc cùng bạn nhỏ',
             style: TextStyle(fontSize: 12),
           ),
-          trailing: _isOwnPost(p)
-              ? IconButton(
-                  tooltip: 'Tùy chọn bài viết',
-                  onPressed: () => _postOptions(p),
-                  icon: const Icon(Icons.more_horiz_rounded),
-                )
-              : const Icon(Icons.more_horiz_rounded),
+          trailing: IconButton(
+            tooltip: 'Tùy chọn bài viết',
+            onPressed: () => _postOptions(p),
+            icon: const Icon(Icons.more_horiz_rounded),
+          ),
         ),
         if ((p['mediaUrls'] as List? ?? []).isNotEmpty)
           _LovePhoto(
@@ -1331,42 +1383,61 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Chỉnh sửa bài viết'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _form(
-                  'Chỉnh sửa khoảnh khắc',
-                  {'caption': 'Hôm nay bé có gì vui?'},
-                  (value) => bloc.add(
-                    Mutate(
-                      (repository) => repository.updatePost(post['id'], {
-                        'caption': value['caption'] ?? '',
-                      }),
+            if (!_isOwnPost(post))
+              ListTile(
+                leading: const Icon(Icons.person_outline_rounded),
+                title: const Text('Xem trang cá nhân'),
+                onTap: () =>
+                    _openPostAuthor(post, overlayContext: sheetContext),
+              ),
+            if (!_isOwnPost(post))
+              ListTile(
+                leading: const Icon(Icons.bookmark_add_outlined),
+                title: const Text('Lưu bài viết'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  bloc.repository.toggleSaved(post['id'].toString());
+                  setState(() {});
+                },
+              ),
+            if (_isOwnPost(post)) ...[
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Chỉnh sửa bài viết'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _form(
+                    'Chỉnh sửa khoảnh khắc',
+                    {'caption': 'Hôm nay bé có gì vui?'},
+                    (value) => bloc.add(
+                      Mutate(
+                        (repository) => repository.updatePost(post['id'], {
+                          'caption': value['caption'] ?? '',
+                        }),
+                      ),
                     ),
-                  ),
-                  initial: {'caption': post['caption'] ?? ''},
-                  optional: (post['mediaUrls'] as List? ?? []).isEmpty
-                      ? const {}
-                      : const {'caption'},
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(
-                Icons.delete_outline,
-                color: Color(0xFFE63946),
+                    initial: {'caption': post['caption'] ?? ''},
+                    optional: (post['mediaUrls'] as List? ?? []).isEmpty
+                        ? const {}
+                        : const {'caption'},
+                  );
+                },
               ),
-              title: const Text(
-                'Xóa bài viết',
-                style: TextStyle(color: Color(0xFFE63946)),
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_outline,
+                  color: Color(0xFFE63946),
+                ),
+                title: const Text(
+                  'Xóa bài viết',
+                  style: TextStyle(color: Color(0xFFE63946)),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _confirmDeletePost(post);
+                },
               ),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _confirmDeletePost(post);
-              },
-            ),
+            ],
           ],
         ),
       ),
@@ -1418,7 +1489,7 @@ class _HomePageState extends State<HomePage> {
           ),
         )
       : CachedNetworkImage(
-          imageUrl: url.toString(),
+          imageUrl: publicMediaUrl(url.toString()),
           width: size,
           height: size,
           fit: BoxFit.cover,
@@ -2567,18 +2638,27 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 8),
             Row(
               children: [
-                CircleAvatar(
-                  radius: 17,
-                  backgroundColor: coral.withValues(alpha: .14),
-                  child: ClipOval(
-                    child: _photo(post['author']?['avatarUrl'], 34),
+                InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () =>
+                      _openPostAuthor(post, overlayContext: overlayContext),
+                  child: CircleAvatar(
+                    radius: 17,
+                    backgroundColor: coral.withValues(alpha: .14),
+                    child: ClipOval(
+                      child: _photo(post['author']?['avatarUrl'], 34),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    post['author']?['fullName'] ?? 'Bạn',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  child: InkWell(
+                    onTap: () =>
+                        _openPostAuthor(post, overlayContext: overlayContext),
+                    child: Text(
+                      post['author']?['fullName'] ?? 'Bạn',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
                   ),
                 ),
                 Text(
@@ -2662,11 +2742,22 @@ class _HomePageState extends State<HomePage> {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              CircleAvatar(
-                                radius: 17,
-                                backgroundColor: coral.withValues(alpha: .14),
-                                child: ClipOval(
-                                  child: _photo(item['user']?['avatarUrl'], 34),
+                              InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () => _openPostAuthor({
+                                  'authorId':
+                                      item['userId'] ?? item['user']?['id'],
+                                  'author': item['user'],
+                                }, overlayContext: overlayContext),
+                                child: CircleAvatar(
+                                  radius: 17,
+                                  backgroundColor: coral.withValues(alpha: .14),
+                                  child: ClipOval(
+                                    child: _photo(
+                                      item['user']?['avatarUrl'],
+                                      34,
+                                    ),
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 11),
@@ -2683,6 +2774,16 @@ class _HomePageState extends State<HomePage> {
                                             style: const TextStyle(
                                               fontWeight: FontWeight.w800,
                                             ),
+                                            recognizer: TapGestureRecognizer()
+                                              ..onTap = () => _openPostAuthor(
+                                                {
+                                                  'authorId':
+                                                      item['userId'] ??
+                                                      item['user']?['id'],
+                                                  'author': item['user'],
+                                                },
+                                                overlayContext: overlayContext,
+                                              ),
                                           ),
                                           TextSpan(text: item['content'] ?? ''),
                                         ],
@@ -4148,7 +4249,7 @@ class _ChatPageState extends State<ChatPage> {
           fit: BoxFit.cover,
         )
       : CachedNetworkImage(
-          imageUrl: url.toString(),
+          imageUrl: publicMediaUrl(url.toString()),
           width: size,
           height: size,
           fit: BoxFit.cover,
@@ -4209,7 +4310,9 @@ class _PostVideoState extends State<_PostVideo> {
   @override
   void initState() {
     super.initState();
-    controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    controller = VideoPlayerController.networkUrl(
+      Uri.parse(publicMediaUrl(widget.url)),
+    );
     controller
         .initialize()
         .then((_) async {

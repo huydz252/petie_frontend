@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import 'app_bloc.dart';
+import '../core/media_url.dart';
 
 const _coral = Color(0xFFC13584);
 const _orange = Color(0xFFFF7A59);
@@ -388,7 +389,7 @@ class ProfilePage extends StatelessWidget {
           ),
         )
       : CachedNetworkImage(
-          imageUrl: url.toString(),
+          imageUrl: publicMediaUrl(url.toString()),
           width: size,
           height: size,
           fit: BoxFit.cover,
