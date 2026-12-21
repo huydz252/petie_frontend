@@ -1842,151 +1842,189 @@ class _HomePageState extends State<HomePage> {
       ].whereType<Object>().join(' ').toLowerCase();
       return searchable.contains(query);
     }).toList();
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
-      children: [
-        _sectionHeading(
-          'Cùng đưa bé về nhà',
-          '${alerts.length} bé đang cần sự giúp đỡ gần bạn',
-          Icons.radar_rounded,
-          emergency: true,
-        ),
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.tonalIcon(
-            onPressed: _location,
-            icon: const Icon(Icons.my_location_rounded),
-            label: const Text('Cập nhật vị trí'),
+    alerts.sort((a, b) => _sosCreatedAt(b).compareTo(_sosCreatedAt(a)));
+    return RefreshIndicator(
+      onRefresh: _refreshSos,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
+        children: [
+          _sectionHeading(
+            'Cùng đưa bé về nhà',
+            '${alerts.length} bé đang cần sự giúp đỡ gần bạn',
+            Icons.radar_rounded,
+            emergency: true,
           ),
-        ),
-        const Text(
-          'Tìm bé bằng tên hoặc địa chỉ nhìn thấy gần đây. Bạn có thể xem thông tin và nhắn chủ trực tiếp.',
-          style: TextStyle(fontSize: 13, color: Colors.grey),
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: sosSearchController,
-          onChanged: (value) => setState(() => sosQuery = value),
-          decoration: InputDecoration(
-            hintText: 'Tìm theo tên bé hoặc địa chỉ',
-            prefixIcon: const Icon(Icons.search_rounded),
-            suffixIcon: sosQuery.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Xóa tìm kiếm',
-                    onPressed: () {
-                      sosSearchController.clear();
-                      setState(() => sosQuery = '');
-                    },
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilterChip(
-            avatar: const Icon(Icons.volunteer_activism_rounded, size: 18),
-            label: const Text('Có hậu tạ'),
-            selected: sosRewardOnly,
-            onSelected: (value) => setState(() => sosRewardOnly = value),
-          ),
-        ),
-        const SizedBox(height: 8),
-        ...alerts.map(
-          (a) => Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: Column(
-              children: [
-                ListTile(
-                  contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                  leading: CircleAvatar(
-                    radius: 26,
-                    backgroundColor: coral,
-                    backgroundImage:
-                        (a['pet']?['avatarUrl'] as String?)?.isNotEmpty == true
-                        ? NetworkImage(publicMediaUrl(a['pet']['avatarUrl']))
-                        : null,
-                    child:
-                        (a['pet']?['avatarUrl'] as String?)?.isNotEmpty == true
-                        ? null
-                        : const Icon(Icons.pets, color: Colors.white),
-                  ),
-                  title: Text(
-                    '${a['pet']?['name'] ?? 'Bé'} • Đang thất lạc',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 5),
-                    child: Text(
-                      a['lastSeenAddress']?.toString().trim().isNotEmpty == true
-                          ? a['lastSeenAddress'].toString()
-                          : 'Chủ chưa thêm địa chỉ chi tiết',
-                    ),
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _sosDetail(a),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
-                  child: Row(
-                    children: [
-                      if (((a['rewardAmount'] as num?)?.toDouble() ?? 0) > 0)
-                        Chip(
-                          visualDensity: VisualDensity.compact,
-                          avatar: const Icon(
-                            Icons.volunteer_activism_rounded,
-                            size: 16,
-                          ),
-                          label: Text(
-                            'Hậu tạ ${a['rewardAmount']} đ',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        )
-                      else
-                        const Text(
-                          'Cần cộng đồng giúp tìm',
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                      const Spacer(),
-                      if (a['authorId'] != bloc.repository.userId)
-                        TextButton.icon(
-                          onPressed: () => _reportSighting(a),
-                          icon: const Icon(Icons.visibility_outlined, size: 18),
-                          label: const Text('Đã thấy bé'),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.tonalIcon(
+              onPressed: _location,
+              icon: const Icon(Icons.my_location_rounded),
+              label: const Text('Cập nhật vị trí'),
             ),
           ),
-        ),
-        if (alerts.isEmpty)
-          Column(
-            children: [
-              _empty(
-                allAlerts.isEmpty
-                    ? 'Hiện chưa có báo cáo thất lạc trong khu vực.'
-                    : 'Không có tin nào khớp với tìm kiếm hoặc bộ lọc này.',
-              ),
-              if (allAlerts.isNotEmpty && (query.isNotEmpty || sosRewardOnly))
-                TextButton.icon(
-                  onPressed: () {
-                    sosSearchController.clear();
-                    setState(() {
-                      sosQuery = '';
-                      sosRewardOnly = false;
-                    });
-                  },
-                  icon: const Icon(Icons.filter_alt_off_rounded),
-                  label: const Text('Xóa bộ lọc'),
-                ),
-            ],
+          const Text(
+            'Tìm bé bằng tên hoặc địa chỉ nhìn thấy gần đây. Bạn có thể xem thông tin và nhắn chủ trực tiếp.',
+            style: TextStyle(fontSize: 13, color: Colors.grey),
           ),
-      ],
+          const SizedBox(height: 16),
+          TextField(
+            controller: sosSearchController,
+            onChanged: (value) => setState(() => sosQuery = value),
+            decoration: InputDecoration(
+              hintText: 'Tìm theo tên bé hoặc địa chỉ',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: sosQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Xóa tìm kiếm',
+                      onPressed: () {
+                        sosSearchController.clear();
+                        setState(() => sosQuery = '');
+                      },
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilterChip(
+              avatar: const Icon(Icons.volunteer_activism_rounded, size: 18),
+              label: const Text('Có hậu tạ'),
+              selected: sosRewardOnly,
+              onSelected: (value) => setState(() => sosRewardOnly = value),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...alerts.map(
+            (a) => Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                children: [
+                  ListTile(
+                    contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    leading: CircleAvatar(
+                      radius: 26,
+                      backgroundColor: coral,
+                      backgroundImage:
+                          (a['pet']?['avatarUrl'] as String?)?.isNotEmpty ==
+                              true
+                          ? NetworkImage(publicMediaUrl(a['pet']['avatarUrl']))
+                          : null,
+                      child:
+                          (a['pet']?['avatarUrl'] as String?)?.isNotEmpty ==
+                              true
+                          ? null
+                          : const Icon(Icons.pets, color: Colors.white),
+                    ),
+                    title: Text(
+                      '${a['pet']?['name'] ?? 'Bé'} • Đang thất lạc',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text(
+                        [
+                          a['lastSeenAddress']?.toString().trim().isNotEmpty ==
+                                  true
+                              ? a['lastSeenAddress'].toString()
+                              : 'Chủ chưa thêm địa chỉ chi tiết',
+                          _sosAge(a['createdAt']),
+                        ].where((part) => part.isNotEmpty).join(' · '),
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _sosDetail(a),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
+                    child: Row(
+                      children: [
+                        if (((a['rewardAmount'] as num?)?.toDouble() ?? 0) > 0)
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            avatar: const Icon(
+                              Icons.volunteer_activism_rounded,
+                              size: 16,
+                            ),
+                            label: Text(
+                              'Hậu tạ ${a['rewardAmount']} đ',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          )
+                        else
+                          const Text(
+                            'Cần cộng đồng giúp tìm',
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
+                          ),
+                        const Spacer(),
+                        if (a['authorId'] != bloc.repository.userId)
+                          TextButton.icon(
+                            onPressed: () => _reportSighting(a),
+                            icon: const Icon(
+                              Icons.visibility_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('Đã thấy bé'),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (alerts.isEmpty)
+            Column(
+              children: [
+                _empty(
+                  allAlerts.isEmpty
+                      ? 'Hiện chưa có báo cáo thất lạc trong khu vực.'
+                      : 'Không có tin nào khớp với tìm kiếm hoặc bộ lọc này.',
+                ),
+                if (allAlerts.isNotEmpty && (query.isNotEmpty || sosRewardOnly))
+                  TextButton.icon(
+                    onPressed: () {
+                      sosSearchController.clear();
+                      setState(() {
+                        sosQuery = '';
+                        sosRewardOnly = false;
+                      });
+                    },
+                    icon: const Icon(Icons.filter_alt_off_rounded),
+                    label: const Text('Xóa bộ lọc'),
+                  ),
+              ],
+            ),
+        ],
+      ),
     );
+  }
+
+  DateTime _sosCreatedAt(Json alert) =>
+      DateTime.tryParse(alert['createdAt']?.toString() ?? '') ??
+      DateTime.fromMillisecondsSinceEpoch(0);
+
+  String _sosAge(dynamic value) {
+    final createdAt = DateTime.tryParse(value?.toString() ?? '');
+    if (createdAt == null) return '';
+    final age = DateTime.now().difference(createdAt.toLocal());
+    if (age.isNegative || age.inMinutes < 1) return 'Vừa đăng';
+    if (age.inHours < 1) return '${age.inMinutes} phút trước';
+    if (age.inDays < 1) return '${age.inHours} giờ trước';
+    if (age.inDays < 7) return '${age.inDays} ngày trước';
+    return '${createdAt.toLocal().day}/${createdAt.toLocal().month}/${createdAt.toLocal().year}';
+  }
+
+  Future<void> _refreshSos() async {
+    final nextState = bloc.stream.first;
+    bloc.add(LoadApp());
+    try {
+      await nextState.timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      // Let the global API error state surface without keeping the indicator open.
+    }
   }
 
   Future<void> _location() async {
