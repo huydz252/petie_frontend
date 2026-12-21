@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:petie/main.dart';
 import 'package:petie/data/app_repository.dart';
@@ -702,6 +703,71 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Tin 50'), findsOneWidget);
+  });
+  testWidgets('older notification stays read after selection', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    final all = [
+      for (var index = 0; index < 51; index++)
+        {
+          'id': 'notification-$index',
+          'title': 'Tin $index',
+          'body': 'Nội dung $index',
+          'readAt': null,
+        },
+    ];
+    repo.local['notifications'] = all;
+    final bloc = AppBloc(repo);
+    addTearDown(bloc.close);
+    final selections = <Map<String, dynamic>>[];
+    await tester.pumpWidget(
+      BlocProvider.value(
+        value: bloc,
+        child: MaterialApp(
+          home: ActivityPage(
+            state: AppState(
+              data: {
+                'notifications': all.take(50).toList(),
+                'unreadNotificationCount': 51,
+              },
+            ),
+            repository: repo,
+            onNotificationSelected: selections.add,
+          ),
+        ),
+      ),
+    );
+    final list = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('Xem thông báo cũ'),
+      600,
+      scrollable: list,
+    );
+    await tester.tap(find.text('Xem thông báo cũ'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Tin 50'), 300, scrollable: list);
+    await tester.tap(find.text('Tin 50'));
+    await tester.pumpAndSettle();
+    expect(selections.single['readAt'], isNull);
+    expect((await repo.load())['unreadNotificationCount'], 50);
+    await tester.scrollUntilVisible(
+      find.text('Có 50 thông báo mới'),
+      -600,
+      scrollable: list,
+    );
+    expect(find.text('Có 50 thông báo mới'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Tin 50'), 600, scrollable: list);
+    await tester.tap(find.text('Tin 50'));
+    await tester.pumpAndSettle();
+    expect(selections.last['readAt'], isNotNull);
+    await tester.scrollUntilVisible(find.text('Tin 0'), -600, scrollable: list);
+    await tester.tap(find.text('Tin 0'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tin 0'));
+    await tester.pumpAndSettle();
+    expect(selections.last['readAt'], isNotNull);
+    expect((await repo.load())['unreadNotificationCount'], 49);
   });
   testWidgets('message search filters and clears conversations', (
     tester,

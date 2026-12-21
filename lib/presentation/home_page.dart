@@ -516,10 +516,6 @@ class _HomePageState extends State<HomePage> {
     state: state,
     repository: bloc.repository,
     onNotificationSelected: (item) {
-      final id = item['id']?.toString();
-      if (id != null && item['readAt'] == null) {
-        bloc.add(Mutate((repository) => repository.markNotificationRead(id)));
-      }
       final referenceId = item['referenceId']?.toString();
       if (item['kind'] == 'CHAT_MESSAGE') {
         final rooms = state

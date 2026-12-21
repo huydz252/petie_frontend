@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'app_bloc.dart';
 import '../domain/pet_repository.dart';
@@ -30,9 +31,49 @@ class ActivityPage extends StatefulWidget {
 
 class _ActivityPageState extends State<ActivityPage> {
   final List<Json> _olderNotifications = [];
+  final Set<String> _locallyReadIds = {};
   String? _nextCursor;
   bool _loadingOlder = false;
   bool _reachedEnd = false;
+
+  @override
+  void didUpdateWidget(covariant ActivityPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.state.data, widget.state.data)) {
+      _locallyReadIds.clear();
+    }
+  }
+
+  Future<void> _selectNotification(Json item) async {
+    final selected = Json.from(item);
+    final id = selected['id']?.toString();
+    if (id != null && _locallyReadIds.contains(id)) {
+      selected['readAt'] = DateTime.now().toIso8601String();
+    }
+    if (id != null && selected['readAt'] == null && widget.repository != null) {
+      try {
+        await widget.repository!.markNotificationRead(id);
+        if (!mounted) return;
+        setState(() {
+          _locallyReadIds.add(id);
+          for (final older in _olderNotifications) {
+            if (older['id'] == id) {
+              older['readAt'] = DateTime.now().toIso8601String();
+            }
+          }
+        });
+        context.read<AppBloc>().add(LoadApp());
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Không đánh dấu được thông báo đã đọc.'),
+          ),
+        );
+      }
+    }
+    if (mounted) widget.onNotificationSelected?.call(selected);
+  }
 
   Future<void> _loadOlder(List<Json> current) async {
     final repository = widget.repository;
@@ -92,7 +133,13 @@ class _ActivityPageState extends State<ActivityPage> {
     ];
     final unread =
         (widget.state.data['unreadNotificationCount'] as num?)?.toInt() ??
-        notifications.where((item) => item['readAt'] == null).length;
+        notifications
+            .where(
+              (item) =>
+                  item['readAt'] == null ||
+                  _locallyReadIds.contains(item['id']?.toString()),
+            )
+            .length;
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -103,7 +150,7 @@ class _ActivityPageState extends State<ActivityPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
         children: [
-          _hero(unread),
+          _hero((unread - _locallyReadIds.length).clamp(0, unread)),
           const SizedBox(height: 20),
           if (notifications.isNotEmpty) ...[
             const _Label('Dành cho bạn'),
@@ -114,12 +161,14 @@ class _ActivityPageState extends State<ActivityPage> {
                     : Icons.pets_rounded,
                 title: item['title']?.toString() ?? 'Hoạt động mới',
                 subtitle: item['body']?.toString() ?? '',
-                color: item['readAt'] == null ? _coral : Colors.grey,
+                color:
+                    item['readAt'] == null &&
+                        !_locallyReadIds.contains(item['id']?.toString())
+                    ? _coral
+                    : Colors.grey,
                 onTap: widget.onNotificationSelected == null
                     ? null
-                    : () => widget.onNotificationSelected!(
-                        Map<String, dynamic>.from(item),
-                      ),
+                    : () => _selectNotification(item),
               ),
             ),
             if (widget.repository != null &&
