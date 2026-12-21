@@ -220,6 +220,10 @@ class AppRepository implements PetRepository {
     if (demo) {
       await _syncMedicalReminders(List<Json>.from(local['medical'] ?? []));
       final data = jsonDecode(jsonEncode(local)) as Json;
+      final posts = List<Json>.from(data['posts'] ?? []);
+      data['posts'] = posts.take(50).toList();
+      data['postsTotal'] = posts.length;
+      data['postsPage'] = 1;
       final profile = Json.from(data['profile'] as Map);
       profile['followingCount'] =
           (prefs.getStringList(_followingKey) ?? []).length;
@@ -231,6 +235,8 @@ class AppRepository implements PetRepository {
       return {
         'pets': [],
         'posts': [],
+        'postsTotal': 0,
+        'postsPage': 1,
         'sos': [],
         'medical': [],
         'rooms': [],
@@ -279,12 +285,32 @@ class AppRepository implements PetRepository {
       'centerLng': prefs.getDouble('longitude') ?? 106.7009,
       'pets': result[0].data,
       'posts': result[1].data['items'],
+      'postsTotal': result[1].data['total'],
+      'postsPage': 1,
       'sos': result[2].data,
       'medical': result[3].data,
       'rooms': result[4].data,
       'notifications': notifications,
       'profile': profile,
     };
+  }
+
+  @override
+  Future<Json> feedPage(int page, {int limit = 50}) async {
+    if (!demo) {
+      return Json.from(
+        (await api.dio.get(
+          '/posts',
+          queryParameters: {'page': page, 'limit': limit},
+        )).data,
+      );
+    }
+    final posts = List<Json>.from(local['posts'] ?? []);
+    final start = (page - 1) * limit;
+    final items = start >= posts.length
+        ? <Json>[]
+        : posts.skip(start).take(limit).toList();
+    return {'items': items, 'page': page, 'total': posts.length};
   }
 
   @override

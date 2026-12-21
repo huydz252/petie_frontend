@@ -290,6 +290,85 @@ void main() {
       'cursor': 'notification-50',
     });
   });
+  test('feed pages load posts after the first 50 without duplicates', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    repo.local['posts'] = [
+      for (var index = 0; index < 65; index++)
+        {'id': 'post-$index', 'caption': 'Bài $index'},
+    ];
+    final bloc = AppBloc(repo);
+    final first = await bloc.stream.firstWhere(
+      (state) => state.data['postsTotal'] == 65,
+    );
+    expect(first.list('posts').length, 50);
+    bloc.add(LoadMorePosts());
+    final second = await bloc.stream.firstWhere(
+      (state) => state.data['postsPage'] == 2,
+    );
+    expect(second.list('posts').length, 65);
+    expect(second.list('posts').map((post) => post['id']).toSet().length, 65);
+    await bloc.close();
+  });
+  test('production feed page forwards page and limit', () async {
+    SharedPreferences.setMockInitialValues({'userId': 'user-1'});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs, demo: false);
+    Uri? requestedUri;
+    repo.api.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          requestedUri = options.uri;
+          handler.next(options);
+        },
+      ),
+    );
+    repo.api.dio.httpClientAdapter = _RecordingAdapter(
+      [],
+      response: '{"items":[{"id":"post-51"}],"page":2,"total":51}',
+    );
+    final page = await repo.feedPage(2);
+    expect((page['items'] as List).single['id'], 'post-51');
+    expect(requestedUri?.path, '/api/v1/posts');
+    expect(requestedUri?.queryParameters, {'page': '2', 'limit': '50'});
+  });
+  testWidgets('feed reveals a load-more control for the 51st post', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    repo.local['posts'] = [
+      for (var index = 0; index < 51; index++)
+        {
+          'id': 'post-$index',
+          'caption': 'Bài $index',
+          'author': {'id': 'neighbor', 'fullName': 'Bạn của Petie'},
+          'mediaUrls': <String>[],
+        },
+    ];
+    await prefs.setString('demoData', jsonEncode(repo.local));
+    await tester.pumpWidget(PetieApp(prefs: prefs, demoMode: true));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.scrollUntilVisible(
+      find.text('Xem thêm bài viết'),
+      600,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Xem thêm bài viết'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Bài 50'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Bài 50'), findsOneWidget);
+  });
   test('medical records can be edited and deleted in demo mode', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -649,10 +728,12 @@ void main() {
     expect(find.byType(ChatPage), findsOneWidget);
     expect(find.byType(Scrollable), findsWidgets);
     expect(find.text('Tin 64'), findsOneWidget);
-    final messageList = find.descendant(
-      of: find.byType(ChatPage),
-      matching: find.byType(Scrollable),
-    ).first;
+    final messageList = find
+        .descendant(
+          of: find.byType(ChatPage),
+          matching: find.byType(Scrollable),
+        )
+        .first;
     await tester.scrollUntilVisible(
       find.text('Xem tin nhắn cũ'),
       -600,

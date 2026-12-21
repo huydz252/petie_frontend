@@ -648,7 +648,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _feed(AppState state) {
-    final posts = state.list('posts').where((post) {
+    final loadedPosts = state.list('posts');
+    final totalPosts =
+        (state.data['postsTotal'] as num?)?.toInt() ?? loadedPosts.length;
+    final posts = loadedPosts.where((post) {
       if (species == 'ALL') return true;
       if (species == 'LIKED') return post['liked'] == true;
       if (species == 'SAVED') return bloc.repository.isSaved(post['id']);
@@ -711,6 +714,29 @@ class _HomePageState extends State<HomePage> {
               'SAVED' => 'Chạm biểu tượng lưu trên bài viết để xem lại trên thiết bị này.',
               _ => 'Chưa có bài về nhóm thú cưng này trong bảng tin.',
             }),
+          if (loadedPosts.length < totalPosts)
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: TextButton.icon(
+                  onPressed: state.loadingMorePosts
+                      ? null
+                      : () => bloc.add(LoadMorePosts()),
+                  icon: state.loadingMorePosts
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.expand_more_rounded),
+                  label: Text(
+                    state.loadingMorePosts
+                        ? 'Đang tải bài viết...'
+                        : 'Xem thêm bài viết',
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
