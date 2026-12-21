@@ -243,6 +243,8 @@ class _RescueTagOwnerPageState extends State<RescueTagOwnerPage> {
                               [
                                 if (reporter?['fullName'] != null)
                                   'Người gửi: ${reporter!['fullName']}',
+                                if (reporterId == null || reporterId.isEmpty)
+                                  'Người gửi ẩn danh hoặc báo tin cũ',
                                 _reportTime(report['createdAt']),
                                 if (lat != null && lon != null)
                                   'Vị trí: ${lat.toStringAsFixed(5)}, ${lon.toStringAsFixed(5)}',
@@ -255,7 +257,7 @@ class _RescueTagOwnerPageState extends State<RescueTagOwnerPage> {
                                   )
                                 : lat != null && lon != null
                                 ? const Icon(Icons.copy_rounded)
-                                : null,
+                                : const Icon(Icons.info_outline_rounded),
                             onTap: canMessage
                                 ? () async {
                                     final onMessage = widget.onMessage;
@@ -265,7 +267,14 @@ class _RescueTagOwnerPageState extends State<RescueTagOwnerPage> {
                                     await onMessage(reporterId, reporterName);
                                   }
                                 : lat == null || lon == null
-                                ? null
+                                ? () => ScaffoldMessenger.of(context)
+                                      .showSnackBar(
+                                        const SnackBar(
+                                          content: Text(
+                                            'Không thể mở chat với báo tin này. Người gửi cần đăng nhập Petie và gửi lại báo tin sau khi máy chủ được cập nhật.',
+                                          ),
+                                        ),
+                                      )
                                 : () async {
                                     await Clipboard.setData(
                                       ClipboardData(text: '$lat,$lon'),
