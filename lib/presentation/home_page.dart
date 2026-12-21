@@ -3862,6 +3862,8 @@ class _HomePageState extends State<HomePage> {
                           labelText: e.value,
                           helperText: e.key == 'attachmentUrl'
                               ? 'Chọn ảnh giấy khám hoặc hóa đơn từ thiết bị'
+                              : e.key == 'lastSeenAddress'
+                              ? 'Ghi phường/xã, đường hoặc mốc dễ nhận ra; không nhập số nhà nếu muốn giữ riêng tư.'
                               : null,
                           suffixIcon:
                               (e.key == 'mediaUrl' ||
@@ -3923,7 +3925,14 @@ class _HomePageState extends State<HomePage> {
                               : null,
                         ),
                         obscureText: e.key == 'password',
-                        maxLines: e.key == 'caption' ? 3 : 1,
+                        minLines: e.key == 'lastSeenAddress' ? 2 : 1,
+                        maxLines:
+                            e.key == 'caption' || e.key == 'lastSeenAddress'
+                            ? 3
+                            : 1,
+                        textCapitalization: e.key == 'lastSeenAddress'
+                            ? TextCapitalization.sentences
+                            : TextCapitalization.none,
                         keyboardType: numeric.contains(e.key)
                             ? const TextInputType.numberWithOptions(
                                 decimal: true,
