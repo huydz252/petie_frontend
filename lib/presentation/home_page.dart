@@ -2190,6 +2190,27 @@ class _HomePageState extends State<HomePage> {
     return '${createdAt.toLocal().day}/${createdAt.toLocal().month}/${createdAt.toLocal().year}';
   }
 
+  double? _sightingDistanceMeters(Json alert, Json report) {
+    final lostLat = (alert['lostLatitude'] as num?)?.toDouble();
+    final lostLng = (alert['lostLongitude'] as num?)?.toDouble();
+    final sightingLat = (report['latitude'] as num?)?.toDouble();
+    final sightingLng = (report['longitude'] as num?)?.toDouble();
+    final coordinates = [lostLat, lostLng, sightingLat, sightingLng];
+    if (coordinates.any((value) => value == null || !value.isFinite)) {
+      return null;
+    }
+    return Geolocator.distanceBetween(
+      lostLat!,
+      lostLng!,
+      sightingLat!,
+      sightingLng!,
+    );
+  }
+
+  String _distanceLabel(double meters) => meters < 1000
+      ? 'khoảng ${meters.round()} m'
+      : 'khoảng ${(meters / 1000).toStringAsFixed(1)} km';
+
   Future<void> _refreshSos() async {
     final nextState = bloc.stream.first;
     bloc.add(LoadApp());
@@ -2423,6 +2444,9 @@ class _HomePageState extends State<HomePage> {
                 itemCount: snapshot.data!.length,
                 itemBuilder: (context, index) {
                   final report = snapshot.data![index];
+                  final latitude = report['latitude'];
+                  final longitude = report['longitude'];
+                  final distance = _sightingDistanceMeters(alert, report);
                   return Card(
                     child: Column(
                       children: [
@@ -2430,8 +2454,36 @@ class _HomePageState extends State<HomePage> {
                           title: Text(
                             report['reporter']?['fullName'] ?? 'Người báo',
                           ),
-                          subtitle: Text(
-                            '${report['note']}\nVị trí: ${report['latitude']}, ${report['longitude']}',
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  report['note']
+                                              ?.toString()
+                                              .trim()
+                                              .isNotEmpty ==
+                                          true
+                                      ? report['note'].toString()
+                                      : 'Người báo chưa thêm ghi chú',
+                                ),
+                                if (distance != null) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Cách vị trí báo lạc ${_distanceLabel(distance)}',
+                                    style: TextStyle(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 4),
+                                Text('GPS: $latitude, $longitude'),
+                              ],
+                            ),
                           ),
                           isThreeLine: true,
                           trailing: report['photoUrl'] == null
@@ -2452,6 +2504,26 @@ class _HomePageState extends State<HomePage> {
                           },
                           icon: const Icon(Icons.chat_bubble_outline),
                           label: const Text('Nhắn người báo đã thấy'),
+                        ),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton.icon(
+                            onPressed: () async {
+                              await Clipboard.setData(
+                                ClipboardData(text: '$latitude, $longitude'),
+                              );
+                              if (!dialogContext.mounted) return;
+                              ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'Đã sao chép tọa độ nơi nhìn thấy.',
+                                  ),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.copy_outlined),
+                            label: const Text('Sao chép tọa độ'),
+                          ),
                         ),
                       ],
                     ),
