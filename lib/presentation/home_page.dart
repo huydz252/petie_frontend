@@ -1500,6 +1500,24 @@ class _HomePageState extends State<HomePage> {
             child: Center(child: Icon(Icons.pets, size: 48, color: coral)),
           ),
         );
+
+  dynamic _commentAvatarUrl(Json comment) {
+    final user = comment['user'] as Map?;
+    final avatarUrl = user?['avatarUrl'];
+    if (avatarUrl is String && avatarUrl.trim().isNotEmpty) return avatarUrl;
+
+    final userId = (comment['userId'] ?? user?['id'])?.toString();
+    if (userId == null) return null;
+    if (userId == bloc.repository.userId) {
+      return bloc.state.data['profile']?['avatarUrl'];
+    }
+    for (final post in bloc.state.list('posts')) {
+      final author = post['author'] as Map?;
+      if (author?['id']?.toString() == userId) return author?['avatarUrl'];
+    }
+    return null;
+  }
+
   Widget _pets(AppState s) => ListView(
     padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
     children: [
@@ -2474,7 +2492,13 @@ class _HomePageState extends State<HomePage> {
           ...added,
           'likedByMe': false,
           'likeCount': 0,
-          'user': {'fullName': 'Bạn'},
+          'user':
+              added['user'] ??
+              {
+                'id': bloc.repository.userId,
+                'fullName': bloc.state.data['profile']?['fullName'] ?? 'Bạn',
+                'avatarUrl': bloc.state.data['profile']?['avatarUrl'],
+              },
         });
         controller.clear();
         setPanelState(() {
@@ -2753,10 +2777,7 @@ class _HomePageState extends State<HomePage> {
                                   radius: 17,
                                   backgroundColor: coral.withValues(alpha: .14),
                                   child: ClipOval(
-                                    child: _photo(
-                                      item['user']?['avatarUrl'],
-                                      34,
-                                    ),
+                                    child: _photo(_commentAvatarUrl(item), 34),
                                   ),
                                 ),
                               ),
