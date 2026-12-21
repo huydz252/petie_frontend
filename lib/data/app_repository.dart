@@ -443,6 +443,118 @@ class AppRepository implements PetRepository {
     await _save();
   }
 
+  Json _demoPet(String id) => Json.from(
+    (local['pets'] as List).firstWhere((pet) => pet['id'] == id) as Map,
+  );
+
+  @override
+  Future<Json> rescueTag(String petId) async {
+    if (!demo) {
+      return Json.from((await api.dio.get('/pets/$petId/rescue-tag')).data);
+    }
+    final pet = _demoPet(petId);
+    return {
+      'enabled': pet['rescueTagEnabled'] == true,
+      'code': pet['rescueTagCode'],
+    };
+  }
+
+  @override
+  Future<Json> setRescueTag(String petId, bool enabled) async {
+    if (!demo) {
+      return Json.from(
+        (await api.dio.put(
+          '/pets/$petId/rescue-tag',
+          data: {'enabled': enabled},
+        )).data,
+      );
+    }
+    final pet = (local['pets'] as List).firstWhere(
+      (item) => item['id'] == petId,
+    );
+    pet['rescueTagEnabled'] = enabled;
+    pet['rescueTagCode'] ??= _newDemoId().padLeft(24, '0');
+    await _save();
+    return rescueTag(petId);
+  }
+
+  @override
+  Future<Json> rotateRescueTag(String petId) async {
+    if (!demo) {
+      return Json.from(
+        (await api.dio.post('/pets/$petId/rescue-tag/rotate')).data,
+      );
+    }
+    final pet = (local['pets'] as List).firstWhere(
+      (item) => item['id'] == petId,
+    );
+    pet['rescueTagEnabled'] = true;
+    pet['rescueTagCode'] = _newDemoId().padLeft(24, '0');
+    await _save();
+    return rescueTag(petId);
+  }
+
+  @override
+  Future<List<Json>> rescueTagReports(String petId) async {
+    if (!demo) {
+      return List<Json>.from(
+        (await api.dio.get('/pets/$petId/rescue-tag/reports')).data,
+      );
+    }
+    return List<Json>.from((local['rescueTagReports'] as Map?)?[petId] ?? []);
+  }
+
+  @override
+  Future<Json> publicRescueTag(String code) async {
+    if (!demo) {
+      return Json.from((await api.dio.get('/rescue-tags/$code')).data);
+    }
+    final matches = (local['pets'] as List).where(
+      (pet) => pet['rescueTagCode'] == code && pet['rescueTagEnabled'] == true,
+    );
+    if (matches.isEmpty) throw StateError('Thẻ tìm chủ không còn hoạt động');
+    final pet = matches.first;
+    return {
+      'name': pet['name'],
+      'species': pet['species'],
+      'breed': pet['breed'],
+      'avatarUrl': pet['avatarUrl'],
+      'isMissing': pet['isMissing'] == true,
+    };
+  }
+
+  @override
+  Future<void> reportRescueTag(String code, Json data) async {
+    if (!demo) {
+      await api.dio.post('/rescue-tags/$code/reports', data: data);
+      return;
+    }
+    await publicRescueTag(code);
+    final pet = (local['pets'] as List).firstWhere(
+      (item) => item['rescueTagCode'] == code,
+    );
+    final reportsByPet =
+        local.putIfAbsent('rescueTagReports', () => <String, dynamic>{}) as Map;
+    final reports = reportsByPet.putIfAbsent(pet['id'], () => <Json>[]) as List;
+    reports.insert(0, {
+      'id': _newDemoId(),
+      'petId': pet['id'],
+      'createdAt': DateTime.now().toIso8601String(),
+      ...data,
+    });
+    (local['notifications'] as List).insert(0, {
+      'id': _newDemoId(),
+      'kind': 'PET_TAG_REPORT',
+      'title': 'Có người đã quét thẻ của ${pet['name']}',
+      'body': data['note'] ?? 'Có vị trí mới từ thẻ tìm chủ',
+      'referenceId': pet['id'],
+      'createdAt': DateTime.now().toIso8601String(),
+      'isRead': false,
+    });
+    await _save();
+    _events.add({'type': 'notification'});
+  }
+
   @override
   Future<void> updateMedical(String id, Json data) async {
     if (!demo) {

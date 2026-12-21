@@ -22,6 +22,22 @@ flutter run -d chrome --web-port=5173 --dart-define=DEMO_MODE=true
 
 Demo (bật bằng DEMO_MODE=true) không cần máy chủ, cấu hình bản đồ hay Firebase. Dữ liệu thêm thú cưng, bài viết, bình luận, thích, hồ sơ y tế và tin nhắn được lưu bằng SharedPreferences. Ảnh mẫu tải từ Unsplash; nếu mất mạng sẽ có ảnh thay thế. Có thể chọn ảnh từ thư viện hoặc nhập URL. Nhấp hai lần ảnh để thả tim có Lottie và phản hồi rung trên thiết bị hỗ trợ.
 
+## Thẻ QR tìm chủ
+
+Mở tab Thú cưng → **Thẻ QR tìm chủ** → bật thẻ. Người nhặt quét mã sẽ thấy tên/ảnh/giống của bé và có thể gửi lời nhắn, vị trí hiện tại cho chủ mà không cần đăng nhập. Chủ xem các lần quét trong cùng trang và nhận thông báo trong Petie. Có thể tắt thẻ hoặc đổi mã để vô hiệu hóa mã QR cũ. Demo lưu lượt quét trên thiết bị; bản thật dùng API và migration `202612210002_rescue_tags`.
+
+Khi build ứng dụng điện thoại, đặt `WEB_URL` thành địa chỉ HTTPS công khai của bản web để mã QR dẫn tới đúng trang tìm chủ:
+
+```powershell
+flutter build apk --dart-define=WEB_URL=https://app.example.com/
+```
+
+Trên web, liên kết QR tự dùng địa chỉ trang đang mở. Bản web thật cần `API_URL` HTTPS và backend cho phép origin này trong `CORS_ORIGIN`. Vị trí chỉ được gửi khi người nhặt bấm **Thêm vị trí hiện tại**; trình duyệt yêu cầu HTTPS để lấy GPS.
+
+### Đưa web lên Render
+
+Repo frontend có `render.yaml` cho Render Static Site trên nhánh `qhuy`, build bằng `deploy/render-build.sh` và xuất `build/web`. Script tự cài Flutter 3.47.4 từ repo Flutter chính thức; không dùng Docker. Trước khi deploy, đặt biến môi trường Render `API_URL=https://<domain-backend>/api/v1` và `CARTO_BASEMAP_API_KEY` nếu dùng bản đồ. Build sẽ từ chối `API_URL` HTTP vì trình duyệt không cho trang HTTPS gọi API HTTP. Bản web dùng chính địa chỉ Render HTTPS để tạo liên kết QR. Backend EC2 phải cập nhật `CORS_ORIGIN` với địa chỉ Render này, chạy migration và restart trước khi dùng tính năng thật. `autoDeployTrigger` đang tắt để bạn chủ động deploy sau khi backend sẵn sàng.
+
 Các tab: Bảng tin, Thú cưng, SOS, Sổ y tế, Tin nhắn. Chạm avatar ở bảng tin để chọn bé được gắn thẻ khi đăng bài. SOS demo là dữ liệu minh họa, không phải báo cáo cứu hộ ngoài đời.
 
 ## Chạy với backend thật

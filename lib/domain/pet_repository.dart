@@ -16,6 +16,12 @@ abstract class PetRepository {
   bool isSaved(String id);
   Future<void> toggleSaved(String id);
   Future<void> updatePet(String id, Json data);
+  Future<Json> rescueTag(String petId);
+  Future<Json> setRescueTag(String petId, bool enabled);
+  Future<Json> rotateRescueTag(String petId);
+  Future<List<Json>> rescueTagReports(String petId);
+  Future<Json> publicRescueTag(String code);
+  Future<void> reportRescueTag(String code, Json data);
   Future<void> updateMedical(String id, Json data);
   Future<void> deleteMedical(String id);
   Future<void> updateProfile(Json data);

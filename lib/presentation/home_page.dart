@@ -2,6 +2,7 @@ import 'widgets/sos_map.dart';
 import 'activity_page.dart';
 import 'explore_page.dart';
 import 'profile_page.dart';
+import 'rescue_tag_page.dart';
 
 import 'package:lottie/lottie.dart';
 
@@ -584,6 +585,22 @@ class _HomePageState extends State<HomePage> {
         }
       } else if (item['kind'] == 'SOS_SIGHTING') {
         _openSosNotification(state, referenceId, inline: inline);
+      } else if (item['kind'] == 'PET_TAG_REPORT') {
+        final pets = state
+            .list('pets')
+            .where((pet) => pet['id'] == referenceId);
+        if (pets.isNotEmpty) {
+          if (!inline) Navigator.pop(context);
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => RescueTagOwnerPage(
+                repository: bloc.repository,
+                pet: pets.first,
+              ),
+            ),
+          );
+        }
       } else if (const {
         'POST_LIKE',
         'POST_COMMENT',
@@ -1484,6 +1501,19 @@ class _HomePageState extends State<HomePage> {
                       TextButton(
                         onPressed: () => _editPet(p),
                         child: const Text('Cập nhật cân nặng'),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => RescueTagOwnerPage(
+                              repository: bloc.repository,
+                              pet: p,
+                            ),
+                          ),
+                        ),
+                        icon: const Icon(Icons.qr_code_2_rounded),
+                        label: const Text('Thẻ QR tìm chủ'),
                       ),
                       TextButton(
                         onPressed: () => setState(() {

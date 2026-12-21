@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'data/app_repository.dart';
 import 'presentation/app_bloc.dart';
 import 'presentation/home_page.dart';
+import 'presentation/rescue_tag_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,16 +29,27 @@ class PetieApp extends StatelessWidget {
     ),
   });
   @override
-  Widget build(BuildContext context) => BlocProvider(
-    create: (_) => AppBloc(AppRepository(prefs, demo: demoMode)),
-    child: MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Petie • PawConnect',
-      theme: _theme(Brightness.light),
-      darkTheme: _theme(Brightness.dark),
-      home: const HomePage(),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final tagCode = Uri.base.queryParameters['petTag'];
+    return BlocProvider(
+      create: (_) => AppBloc(AppRepository(prefs, demo: demoMode)),
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'Petie • PawConnect',
+        theme: _theme(Brightness.light),
+        darkTheme: _theme(Brightness.dark),
+        home: Builder(
+          builder: (context) => tagCode == null
+              ? const HomePage()
+              : PublicRescueTagPage(
+                  repository: context.read<AppBloc>().repository,
+                  code: tagCode,
+                ),
+        ),
+      ),
+    );
+  }
+
   ThemeData _theme(Brightness brightness) => ThemeData(
     useMaterial3: true,
     fontFamily: 'Nunito',

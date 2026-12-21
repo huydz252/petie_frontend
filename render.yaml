@@ -1,0 +1,8 @@
+services:
+  - type: web
+    runtime: static
+    name: petie-frontend
+    branch: qhuy
+    buildCommand: bash deploy/render-build.sh
+    staticPublishPath: ./build/web
+    autoDeployTrigger: off
