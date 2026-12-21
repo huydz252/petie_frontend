@@ -245,6 +245,8 @@ class _RescueTagOwnerPageState extends State<RescueTagOwnerPage> {
                                   'Người gửi: ${reporter!['fullName']}',
                                 if (reporterId == null || reporterId.isEmpty)
                                   'Người gửi ẩn danh hoặc báo tin cũ',
+                                if (reporterId == widget.repository.userId)
+                                  'Bạn đã gửi báo tin này',
                                 _reportTime(report['createdAt']),
                                 if (lat != null && lon != null)
                                   'Vị trí: ${lat.toStringAsFixed(5)}, ${lon.toStringAsFixed(5)}',
@@ -271,7 +273,7 @@ class _RescueTagOwnerPageState extends State<RescueTagOwnerPage> {
                                       .showSnackBar(
                                         const SnackBar(
                                           content: Text(
-                                            'Không thể mở chat với báo tin này. Người gửi cần đăng nhập Petie và gửi lại báo tin sau khi máy chủ được cập nhật.',
+                                            'Báo tin này do chính tài khoản đang mở trang gửi. Hãy dùng một tài khoản Petie khác để bắt đầu cuộc trò chuyện.',
                                           ),
                                         ),
                                       )
