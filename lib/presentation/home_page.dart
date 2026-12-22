@@ -2661,17 +2661,14 @@ class _HomePageState extends State<HomePage> {
                                 horizontal: 18,
                                 vertical: 7,
                               ),
-                              leading: const CircleAvatar(
-                                backgroundColor: coral,
-                                child: Icon(Icons.pets, color: Colors.white),
-                              ),
+                              leading: _roomAvatar(room),
                               title: Text(
                                 room['name'] ?? 'Người bạn Petie',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                               subtitle: Text(
-                                room['lastMessage'] ?? 'Bắt đầu trò chuyện',
+                                _roomPreview(room, s),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -2702,31 +2699,52 @@ class _HomePageState extends State<HomePage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
       children: [
-        _sectionHeading(
-          'Hộp thư của bạn',
-          'Giữ liên lạc với cộng đồng Petie',
-          Icons.chat_bubble_rounded,
-        ),
-        const SizedBox(height: 20),
-        _roomSearchField(),
-        const SizedBox(height: 12),
-        ...rooms.map(
-          (r) => Card(
-            margin: const EdgeInsets.only(bottom: 12),
-            child: ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(10),
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: [instaPurple, coral]),
-                ),
-                child: const Icon(Icons.forum_outlined, color: Colors.white),
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Tin nhắn',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
               ),
-              title: Text(r['name'] ?? 'Người bạn Petie'),
-              subtitle: Text(r['lastMessage'] ?? 'Bắt đầu trò chuyện'),
-              trailing: _unreadBadge(r) ?? const Icon(Icons.chevron_right),
-              onTap: () => _chat(r),
             ),
+            IconButton(
+              tooltip: 'Làm mới tin nhắn',
+              onPressed: () => bloc.add(LoadApp()),
+              icon: const Icon(Icons.refresh_rounded),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _roomSearchField(),
+        const SizedBox(height: 8),
+        ...rooms.map(
+          (r) => ListTile(
+            contentPadding: const EdgeInsets.symmetric(vertical: 7),
+            leading: _roomAvatar(r),
+            title: Text(
+              r['name']?.toString() ?? 'Người bạn Petie',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: (r['unreadCount'] as num? ?? 0) > 0
+                    ? FontWeight.w800
+                    : FontWeight.w500,
+              ),
+            ),
+            subtitle: Text(
+              _roomPreview(r, s),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(_roomTime(r['lastMessageAt'])),
+                ?_unreadBadge(r),
+              ],
+            ),
+            onTap: () => _chat(r),
           ),
         ),
         if (rooms.isEmpty)
@@ -2737,6 +2755,41 @@ class _HomePageState extends State<HomePage> {
           ),
       ],
     );
+  }
+
+  Widget _roomAvatar(Json room) {
+    final avatar = room['avatarUrl']?.toString();
+    return CircleAvatar(
+      radius: 26,
+      backgroundColor: coral.withValues(alpha: .18),
+      backgroundImage: avatar != null && avatar.isNotEmpty
+          ? NetworkImage(publicMediaUrl(avatar))
+          : null,
+      child: avatar == null || avatar.isEmpty
+          ? const Icon(Icons.pets_rounded, color: coral)
+          : null,
+    );
+  }
+
+  String _roomPreview(Json room, AppState state) {
+    final message = room['lastMessage']?.toString() ?? '';
+    if (message.isEmpty) return 'Bắt đầu trò chuyện';
+    final myId = (state.data['profile'] as Map?)?['id']?.toString();
+    return myId != null && room['lastMessageSenderId']?.toString() == myId
+        ? 'Bạn: $message'
+        : message;
+  }
+
+  String _roomTime(Object? value) {
+    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (date == null) return '';
+    final now = DateTime.now();
+    if (date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day) {
+      return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
+    }
+    return '${date.day}/${date.month}';
   }
 
   Widget? _unreadBadge(Json room) {
