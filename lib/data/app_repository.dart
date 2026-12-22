@@ -391,6 +391,26 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<Json> mediaFeedPage(int page, {int limit = 20}) async {
+    if (!demo) {
+      return Json.from(
+        (await api.dio.get(
+          '/posts',
+          queryParameters: {'page': page, 'limit': limit, 'mediaOnly': true},
+        )).data,
+      );
+    }
+    final posts = List<Json>.from(local['posts'] ?? [])
+        .where((post) => (post['mediaUrls'] as List? ?? []).isNotEmpty)
+        .toList();
+    return {
+      'items': posts.skip((page - 1) * limit).take(limit).toList(),
+      'page': page,
+      'total': posts.length,
+    };
+  }
+
+  @override
   Future<Json> postDetail(String id) async {
     if (!demo) {
       return Json.from((await api.dio.get('/posts/$id')).data as Map);

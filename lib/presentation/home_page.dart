@@ -1262,17 +1262,36 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         if ((p['mediaUrls'] as List? ?? []).isNotEmpty)
-          _LovePhoto(
-            photo: _PostCarousel(
-              key: ValueKey('photos-${p['id']}'),
-              urls: (p['mediaUrls'] as List)
-                  .map((url) => url.toString())
-                  .toList(),
-              photoBuilder: (url) => _photo(url, double.infinity),
-            ),
-            onLove: () {
-              if (p['liked'] != true) bloc.add(Mutate((r) => r.like(p['id'])));
+          GestureDetector(
+            onTap: () {
+              final urls = (p['mediaUrls'] as List).cast<String>();
+              if (urls.any((url) => url.toLowerCase().contains('.mp4'))) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => _MediaViewerPage(
+                      repository: bloc.repository,
+                      firstPost: p,
+                      onComments: _comments,
+                    ),
+                  ),
+                );
+              }
             },
+            child: _LovePhoto(
+              photo: _PostCarousel(
+                key: ValueKey('photos-${p['id']}'),
+                urls: (p['mediaUrls'] as List)
+                    .map((url) => url.toString())
+                    .toList(),
+                photoBuilder: (url) => _photo(url, double.infinity),
+              ),
+              onLove: () {
+                if (p['liked'] != true) {
+                  bloc.add(Mutate((r) => r.like(p['id'])));
+                }
+              },
+            ),
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -4800,7 +4819,8 @@ class _LovePhotoState extends State<_LovePhoto> {
 
 class _PostVideo extends StatefulWidget {
   final String url;
-  const _PostVideo({super.key, required this.url});
+  final bool autoPlay;
+  const _PostVideo({super.key, required this.url, this.autoPlay = false});
 
   @override
   State<_PostVideo> createState() => _PostVideoState();
@@ -4820,11 +4840,22 @@ class _PostVideoState extends State<_PostVideo> {
         .initialize()
         .then((_) async {
           await controller.setLooping(true);
+          if (widget.autoPlay) await controller.play();
           if (mounted) setState(() {});
         })
         .catchError((Object failure) {
           if (mounted) setState(() => error = 'Không phát được video');
         });
+  }
+
+  @override
+  void didUpdateWidget(covariant _PostVideo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!controller.value.isInitialized ||
+        oldWidget.autoPlay == widget.autoPlay) {
+      return;
+    }
+    widget.autoPlay ? controller.play() : controller.pause();
   }
 
   @override
@@ -4874,6 +4905,194 @@ class _PostVideoState extends State<_PostVideo> {
               ),
             ],
           ),
+  );
+}
+
+class _MediaViewerPage extends StatefulWidget {
+  const _MediaViewerPage({
+    required this.repository,
+    required this.firstPost,
+    required this.onComments,
+  });
+
+  final PetRepository repository;
+  final Json firstPost;
+  final ValueChanged<Json> onComments;
+
+  @override
+  State<_MediaViewerPage> createState() => _MediaViewerPageState();
+}
+
+class _MediaViewerPageState extends State<_MediaViewerPage> {
+  late final List<Json> posts = [widget.firstPost];
+  int page = 0;
+  int nextPage = 1;
+  bool loading = false;
+  bool hasMore = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMore();
+  }
+
+  Future<void> _loadMore() async {
+    if (loading || !hasMore) return;
+    setState(() => loading = true);
+    try {
+      final result = await widget.repository.mediaFeedPage(nextPage);
+      final incoming = List<Json>.from(result['items'] ?? [])
+          .where((post) => (post['mediaUrls'] as List? ?? []).isNotEmpty)
+          .toList();
+      if (!mounted) return;
+      final known = posts.map((post) => post['id']).toSet();
+      setState(() {
+        posts.addAll(incoming.where((post) => known.add(post['id'])));
+        nextPage++;
+        hasMore =
+            nextPage <= (((result['total'] as num?)?.toInt() ?? 0) / 20).ceil();
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Chưa tải được bài tiếp theo. Hãy thử lại.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.black,
+    body: SafeArea(
+      child: Stack(
+        children: [
+          PageView.builder(
+            scrollDirection: Axis.vertical,
+            itemCount: posts.length,
+            onPageChanged: (index) {
+              setState(() => page = index);
+              if (index >= posts.length - 2) _loadMore();
+            },
+            itemBuilder: (context, index) {
+              final post = posts[index];
+              final urls = (post['mediaUrls'] as List? ?? [])
+                  .map((e) => e.toString())
+                  .toList();
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  _PostCarousel(
+                    key: ValueKey('viewer-${post['id']}'),
+                    urls: urls,
+                    photoBuilder: (url) => url.toLowerCase().contains('.mp4')
+                        ? _PostVideo(
+                            key: ValueKey(url),
+                            url: url,
+                            autoPlay: page == index,
+                          )
+                        : CachedNetworkImage(
+                            imageUrl: publicMediaUrl(url),
+                            fit: BoxFit.contain,
+                          ),
+                  ),
+                  Positioned(
+                    right: 12,
+                    bottom: 104,
+                    child: Column(
+                      children: [
+                        IconButton(
+                          tooltip: 'Thích bài viết',
+                          onPressed: () async {
+                            await widget.repository.like(post['id'].toString());
+                            if (!mounted) return;
+                            setState(() {
+                              final liked = post['liked'] == true;
+                              post['liked'] = !liked;
+                              post['likeCount'] =
+                                  ((post['likeCount'] as num?)?.toInt() ?? 0) +
+                                  (liked ? -1 : 1);
+                            });
+                          },
+                          icon: Icon(
+                            post['liked'] == true
+                                ? Icons.favorite
+                                : Icons.favorite_border,
+                            color: Colors.white,
+                            size: 30,
+                          ),
+                        ),
+                        Text(
+                          '${post['likeCount'] ?? 0}',
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                        IconButton(
+                          tooltip: 'Bình luận',
+                          onPressed: () => widget.onComments(post),
+                          icon: const Icon(
+                            Icons.chat_bubble_outline,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    left: 16,
+                    right: 76,
+                    bottom: 20,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .55),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              post['author']?['fullName']?.toString() ??
+                                  'Thành viên Petie',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            if ((post['caption'] ?? '').toString().isNotEmpty)
+                              Text(
+                                post['caption'].toString(),
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          Positioned(
+            left: 8,
+            top: 8,
+            child: IconButton(
+              tooltip: 'Đóng',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close, color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }
 
