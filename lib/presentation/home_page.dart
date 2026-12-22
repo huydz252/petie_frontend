@@ -1284,7 +1284,21 @@ class _HomePageState extends State<HomePage> {
                 urls: (p['mediaUrls'] as List)
                     .map((url) => url.toString())
                     .toList(),
-                photoBuilder: (url) => _photo(url, double.infinity),
+                photoBuilder: (url) => url.toLowerCase().contains('.mp4')
+                    ? _PostVideo(
+                        url: url,
+                        onOpen: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => _MediaViewerPage(
+                              repository: bloc.repository,
+                              firstPost: p,
+                              onComments: _comments,
+                            ),
+                          ),
+                        ),
+                      )
+                    : _photo(url, double.infinity),
               ),
               onLove: () {
                 if (p['liked'] != true) {
@@ -4820,7 +4834,13 @@ class _LovePhotoState extends State<_LovePhoto> {
 class _PostVideo extends StatefulWidget {
   final String url;
   final bool autoPlay;
-  const _PostVideo({super.key, required this.url, this.autoPlay = false});
+  final VoidCallback? onOpen;
+  const _PostVideo({
+    super.key,
+    required this.url,
+    this.autoPlay = false,
+    this.onOpen,
+  });
 
   @override
   State<_PostVideo> createState() => _PostVideoState();
@@ -4903,6 +4923,16 @@ class _PostVideoState extends State<_PostVideo> {
                   ),
                 ),
               ),
+              if (widget.onOpen != null)
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: IconButton.filledTonal(
+                    tooltip: 'Xem toàn màn hình',
+                    onPressed: widget.onOpen,
+                    icon: const Icon(Icons.open_in_full_rounded),
+                  ),
+                ),
             ],
           ),
   );
