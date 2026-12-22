@@ -47,6 +47,16 @@ class _ExplorePageState extends State<ExplorePage> {
     _loadSuggestions();
   }
 
+  @override
+  void didUpdateWidget(covariant ExplorePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_suggestedAccounts.isEmpty &&
+        oldWidget.state.list('posts').length !=
+            widget.state.list('posts').length) {
+      _loadSuggestions();
+    }
+  }
+
   Future<void> _loadSuggestions() async {
     try {
       final users = await widget.repository?.suggestedUsers();
