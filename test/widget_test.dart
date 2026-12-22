@@ -915,9 +915,45 @@ void main() {
     );
     expect(find.text('Có 75 thông báo mới'), findsOneWidget);
   });
+  testWidgets('activity sections show four rows and expand from five', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1100);
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityPage(
+          state: AppState(
+            data: {
+              'notifications': [
+                for (var index = 1; index <= 5; index++)
+                  {
+                    'id': 'activity-$index',
+                    'title': 'Hoạt động $index',
+                    'body': 'Nội dung $index',
+                  },
+              ],
+            },
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Hoạt động 4'), findsOneWidget);
+    expect(find.text('Hoạt động 5'), findsNothing);
+    expect(find.text('Xem thêm'), findsOneWidget);
+    await tester.tap(find.text('Xem thêm'));
+    await tester.pump();
+    expect(find.text('Hoạt động 5'), findsOneWidget);
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
   testWidgets('activity loads notifications beyond the first 50', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(800, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final repo = AppRepository(prefs);
@@ -940,6 +976,13 @@ void main() {
       ),
     );
     await tester.scrollUntilVisible(
+      find.text('Xem thêm'),
+      500,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Xem thêm'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
       find.text('Xem thông báo cũ'),
       600,
       scrollable: find.byType(Scrollable).first,
@@ -954,6 +997,10 @@ void main() {
     expect(find.text('Tin 50'), findsOneWidget);
   });
   testWidgets('older notification stays read after selection', (tester) async {
+    tester.view.physicalSize = const Size(800, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     final repo = AppRepository(prefs);
@@ -988,6 +1035,13 @@ void main() {
       ),
     );
     final list = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.text('Xem thêm'),
+      500,
+      scrollable: list,
+    );
+    await tester.tap(find.text('Xem thêm'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Xem thông báo cũ'),
       600,

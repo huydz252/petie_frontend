@@ -32,6 +32,7 @@ class ActivityPage extends StatefulWidget {
 class _ActivityPageState extends State<ActivityPage> {
   final List<Json> _olderNotifications = [];
   final Set<String> _locallyReadIds = {};
+  final Set<String> _expandedSections = {};
   String? _nextCursor;
   bool _loadingOlder = false;
   bool _reachedEnd = false;
@@ -168,7 +169,9 @@ class _ActivityPageState extends State<ActivityPage> {
           const SizedBox(height: 20),
           if (visibleNotifications.isNotEmpty) ...[
             const _Label('Dành cho bạn'),
-            ...visibleNotifications.map(
+            ..._sectionRows(
+              'notifications',
+              visibleNotifications,
               (item) => _activityTile(
                 icon: switch (item['kind']) {
                   'CHAT_MESSAGE' ||
@@ -205,7 +208,9 @@ class _ActivityPageState extends State<ActivityPage> {
           ],
           if (due.isNotEmpty) ...[
             const _Label('Nhắc lịch sức khỏe'),
-            ...due.map(
+            ..._sectionRows(
+              'medical',
+              due,
               (item) => _activityTile(
                 icon: Icons.health_and_safety_rounded,
                 title: item['title'] ?? 'Lịch chăm sóc',
@@ -223,7 +228,9 @@ class _ActivityPageState extends State<ActivityPage> {
           ],
           if (alerts.isNotEmpty) ...[
             const _Label('SOS gần bạn'),
-            ...alerts.map(
+            ..._sectionRows(
+              'sos',
+              alerts,
               (item) => _activityTile(
                 icon: Icons.radar_rounded,
                 title: '${item['pet']?['name'] ?? 'Một bé'} đang thất lạc',
@@ -239,7 +246,9 @@ class _ActivityPageState extends State<ActivityPage> {
           ],
           if (recentRooms.isNotEmpty) ...[
             const _Label('Tin nhắn'),
-            ...recentRooms.map(
+            ..._sectionRows(
+              'rooms',
+              recentRooms,
               (room) => _activityTile(
                 icon: Icons.chat_bubble_rounded,
                 title: room['name'] ?? 'Trò chuyện',
@@ -265,6 +274,31 @@ class _ActivityPageState extends State<ActivityPage> {
         ],
       ),
     );
+  }
+
+  List<Widget> _sectionRows(
+    String key,
+    List<Json> items,
+    Widget Function(Json item) buildRow,
+  ) {
+    final expanded = _expandedSections.contains(key);
+    final shown = expanded || items.length < 5 ? items : items.take(4);
+    return [
+      ...shown.map(buildRow),
+      if (items.length >= 5)
+        Center(
+          child: TextButton(
+            onPressed: () => setState(() {
+              if (expanded) {
+                _expandedSections.remove(key);
+              } else {
+                _expandedSections.add(key);
+              }
+            }),
+            child: Text(expanded ? 'Thu gọn' : 'Xem thêm'),
+          ),
+        ),
+    ];
   }
 
   bool _isOverdue(dynamic value) {
