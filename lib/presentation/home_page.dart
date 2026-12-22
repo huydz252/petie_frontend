@@ -164,6 +164,13 @@ class _HomePageState extends State<HomePage> {
             ? null
             : AppBar(
                 toolbarHeight: 64,
+                leading: tab == 0
+                    ? IconButton(
+                        tooltip: 'Tạo bài viết',
+                        onPressed: () => _create(state),
+                        icon: const Icon(Icons.add_rounded),
+                      )
+                    : null,
                 title: InkWell(
                   onTap: _refreshFeed,
                   child: FittedBox(
@@ -375,15 +382,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ],
         ),
-        floatingActionButton: tab == 0
-            ? FloatingActionButton(
-                tooltip: 'Đăng khoảnh khắc',
-                backgroundColor: coral,
-                foregroundColor: Colors.white,
-                onPressed: () => _create(state),
-                child: const Icon(Icons.add_rounded),
-              )
-            : tab < 4
+        floatingActionButton: tab > 0 && tab < 4
             ? FloatingActionButton.extended(
                 backgroundColor: tab == 2 ? const Color(0xFFE63946) : coral,
                 foregroundColor: Colors.white,
@@ -813,45 +812,46 @@ class _HomePageState extends State<HomePage> {
     return RefreshIndicator(
       onRefresh: () async => bloc.add(LoadApp()),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
+        padding: const EdgeInsets.fromLTRB(0, 8, 0, 100),
         children: [
-          const Text(
-            'Tin hôm nay',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 6),
-          _petSwitcher(state),
-          const SizedBox(height: 12),
-          const Text(
-            'Bảng tin cộng đồng',
-            style: TextStyle(
-              fontSize: 24,
-              height: 1.15,
-              fontWeight: FontWeight.w900,
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
+              'Tin hôm nay',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
           ),
-          const SizedBox(height: 18),
-          Wrap(
-            spacing: 8,
-            children:
-                {
-                      'ALL': 'Tất cả',
-                      'LIKED': 'Đã thích',
-                      'SAVED': 'Đã lưu',
-                      'DOG': '🐶 Chó',
-                      'CAT': '🐱 Mèo',
-                      'OTHER': 'Bạn nhỏ khác',
-                    }.entries
-                    .map(
-                      (e) => ChoiceChip(
-                        label: Text(e.value),
-                        selected: species == e.key,
-                        onSelected: (_) => setState(() => species = e.key),
-                      ),
-                    )
-                    .toList(),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(left: 16),
+            child: _petSwitcher(state),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children:
+                  {
+                        'ALL': 'Tất cả',
+                        'LIKED': 'Đã thích',
+                        'SAVED': 'Đã lưu',
+                        'DOG': '🐶 Chó',
+                        'CAT': '🐱 Mèo',
+                        'OTHER': 'Bạn nhỏ khác',
+                      }.entries
+                      .map(
+                        (e) => ChoiceChip(
+                          label: Text(e.value),
+                          selected: species == e.key,
+                          onSelected: (_) => setState(() => species = e.key),
+                        ),
+                      )
+                      .expand((chip) => [chip, const SizedBox(width: 8)])
+                      .toList(),
+            ),
+          ),
+          const SizedBox(height: 8),
           ...posts.map(_post),
           if (posts.isEmpty)
             _empty(switch (species) {
@@ -1219,7 +1219,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _post(Json p) => Card(
-    margin: const EdgeInsets.only(bottom: 18),
+    margin: const EdgeInsets.only(bottom: 12),
+    elevation: 0,
+    color: Theme.of(context).scaffoldBackgroundColor,
+    shape: const RoundedRectangleBorder(),
     clipBehavior: Clip.antiAlias,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2739,10 +2742,7 @@ class _HomePageState extends State<HomePage> {
             trailing: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(_roomTime(r['lastMessageAt'])),
-                ?_unreadBadge(r),
-              ],
+              children: [Text(_roomTime(r['lastMessageAt'])), ?_unreadBadge(r)],
             ),
             onTap: () => _chat(r),
           ),
