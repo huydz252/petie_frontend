@@ -4887,54 +4887,67 @@ class _PostVideoState extends State<_PostVideo> {
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: Colors.black,
-    child: error != null
-        ? Center(
+    child: Stack(
+      fit: StackFit.expand,
+      children: [
+        if (error != null)
+          Center(
             child: Text(error!, style: const TextStyle(color: Colors.white)),
           )
-        : !controller.value.isInitialized
-        ? const Center(child: CircularProgressIndicator())
-        : Stack(
-            fit: StackFit.expand,
-            children: [
-              Center(
-                child: AspectRatio(
-                  aspectRatio: controller.value.aspectRatio,
-                  child: VideoPlayer(controller),
-                ),
-              ),
-              Center(
-                child: IconButton.filledTonal(
-                  tooltip: controller.value.isPlaying
-                      ? 'Tạm dừng video'
-                      : 'Phát video',
-                  iconSize: 38,
-                  onPressed: () async {
-                    if (controller.value.isPlaying) {
-                      await controller.pause();
-                    } else {
-                      await controller.play();
-                    }
-                    if (mounted) setState(() {});
-                  },
-                  icon: Icon(
-                    controller.value.isPlaying
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
-                  ),
-                ),
-              ),
-              if (widget.onOpen != null)
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: IconButton.filledTonal(
-                    tooltip: 'Xem toàn màn hình',
-                    onPressed: widget.onOpen,
-                    icon: const Icon(Icons.open_in_full_rounded),
-                  ),
-                ),
-            ],
+        else if (!controller.value.isInitialized)
+          const Center(child: CircularProgressIndicator())
+        else ...[
+          Center(
+            child: AspectRatio(
+              aspectRatio: controller.value.aspectRatio,
+              child: VideoPlayer(controller),
+            ),
           ),
+          if (widget.onOpen != null)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onOpen,
+              ),
+            ),
+          Center(
+            child: IconButton.filledTonal(
+              tooltip: controller.value.isPlaying
+                  ? 'Tạm dừng video'
+                  : 'Phát video',
+              iconSize: 38,
+              onPressed: () async {
+                if (widget.onOpen != null) {
+                  widget.onOpen!();
+                  return;
+                }
+                if (controller.value.isPlaying) {
+                  await controller.pause();
+                } else {
+                  await controller.play();
+                }
+                if (mounted) setState(() {});
+              },
+              icon: Icon(
+                controller.value.isPlaying
+                    ? Icons.pause_rounded
+                    : Icons.play_arrow_rounded,
+              ),
+            ),
+          ),
+        ],
+        if (widget.onOpen != null)
+          Positioned(
+            top: 12,
+            right: 12,
+            child: IconButton.filledTonal(
+              tooltip: 'Xem toàn màn hình',
+              onPressed: widget.onOpen,
+              icon: const Icon(Icons.open_in_full_rounded),
+            ),
+          ),
+      ],
+    ),
   );
 }
 
