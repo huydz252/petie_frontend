@@ -215,7 +215,22 @@ class AppRepository implements PetRepository {
   @override
   Future<Json> publicProfile(String targetId) async {
     if (!demo) {
-      return Json.from((await api.dio.get('/users/$targetId/profile')).data);
+      final profile = Json.from(
+        (await api.dio.get('/users/$targetId/profile')).data,
+      );
+      final pages = await Future.wait([
+        api.dio.get(
+          '/users/$targetId/posts',
+          queryParameters: {'page': 1, 'limit': 50},
+        ),
+        api.dio.get(
+          '/users/$targetId/pets',
+          queryParameters: {'page': 1, 'limit': 50},
+        ),
+      ]);
+      profile['posts'] = List<Json>.from(pages[0].data['items'] ?? []);
+      profile['pets'] = List<Json>.from(pages[1].data['items'] ?? []);
+      return profile;
     }
     final name = targetId.startsWith('demo:') ? targetId.substring(5) : null;
     final posts = List<Json>.from(local['posts'] ?? [])
