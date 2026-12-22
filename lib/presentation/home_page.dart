@@ -1,5 +1,6 @@
 import 'activity_page.dart';
 import 'explore_page.dart';
+import 'new_chat_page.dart';
 import 'profile_page.dart';
 import 'public_profile_page.dart';
 import 'rescue_tag_page.dart';
@@ -483,14 +484,21 @@ class _HomePageState extends State<HomePage> {
                     icon: CircleAvatar(
                       radius: 14,
                       backgroundImage:
-                          state.data['profile']?['avatarUrl'] is String
+                          state.data['profile']?['avatarUrl'] is String &&
+                              state.data['profile']['avatarUrl']
+                                  .toString()
+                                  .isNotEmpty
                           ? NetworkImage(
                               publicMediaUrl(
                                 state.data['profile']['avatarUrl'].toString(),
                               ),
                             )
                           : null,
-                      child: state.data['profile']?['avatarUrl'] is String
+                      child:
+                          state.data['profile']?['avatarUrl'] is String &&
+                              state.data['profile']['avatarUrl']
+                                  .toString()
+                                  .isNotEmpty
                           ? null
                           : const Icon(Icons.person_rounded, size: 18),
                     ),
@@ -1314,12 +1322,16 @@ class _HomePageState extends State<HomePage> {
             child: CircleAvatar(
               radius: 19,
               backgroundColor: const Color(0xFFFFF5F8),
-              backgroundImage: p['author']?['avatarUrl'] is String
+              backgroundImage:
+                  p['author']?['avatarUrl'] is String &&
+                      p['author']['avatarUrl'].toString().isNotEmpty
                   ? NetworkImage(
                       publicMediaUrl(p['author']['avatarUrl'].toString()),
                     )
                   : null,
-              child: p['author']?['avatarUrl'] is String
+              child:
+                  p['author']?['avatarUrl'] is String &&
+                      p['author']['avatarUrl'].toString().isNotEmpty
                   ? null
                   : const Icon(Icons.pets, color: coral),
             ),
@@ -2505,6 +2517,19 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<void> _composeChat() async {
+    final user = await Navigator.push<Json>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NewChatPage(repository: bloc.repository),
+      ),
+    );
+    if (!mounted || user == null) return;
+    final id = user['id']?.toString();
+    if (id == null || id.isEmpty) return;
+    await _startChat(id, name: user['fullName']?.toString());
+  }
+
   Future<void> _reportSighting(Json alert) async {
     try {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2713,11 +2738,25 @@ class _HomePageState extends State<HomePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(22, 26, 16, 18),
-                  child: Text(
-                    'Tin nhắn',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 18, 16, 12),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Tin nhắn',
+                          style: TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Tin nhắn mới',
+                        onPressed: _composeChat,
+                        icon: const Icon(Icons.edit_square),
+                      ),
+                    ],
                   ),
                 ),
                 Padding(
@@ -2773,61 +2812,72 @@ class _HomePageState extends State<HomePage> {
         ],
       );
     }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
-      children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Tin nhắn',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 100),
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Tin nhắn',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+                ),
               ),
-            ),
-            IconButton(
-              tooltip: 'Làm mới tin nhắn',
-              onPressed: () => bloc.add(LoadApp()),
-              icon: const Icon(Icons.refresh_rounded),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        _roomSearchField(),
-        const SizedBox(height: 8),
-        ...rooms.map(
-          (r) => ListTile(
-            contentPadding: const EdgeInsets.symmetric(vertical: 7),
-            leading: _roomAvatar(r),
-            title: Text(
-              r['name']?.toString() ?? 'Người bạn Petie',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: (r['unreadCount'] as num? ?? 0) > 0
-                    ? FontWeight.w800
-                    : FontWeight.w500,
+              IconButton(
+                tooltip: 'Tin nhắn mới',
+                onPressed: _composeChat,
+                icon: const Icon(Icons.edit_square),
               ),
-            ),
-            subtitle: Text(
-              _roomPreview(r, s),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [Text(_roomTime(r['lastMessageAt'])), ?_unreadBadge(r)],
-            ),
-            onTap: () => _chat(r),
+              IconButton(
+                tooltip: 'Làm mới tin nhắn',
+                onPressed: () => bloc.add(LoadApp()),
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            ],
           ),
-        ),
-        if (rooms.isEmpty)
-          _empty(
-            query.isEmpty
-                ? 'Mở một báo cáo SOS để liên hệ chủ thú cưng.'
-                : 'Không tìm thấy hội thoại phù hợp.',
+          const SizedBox(height: 12),
+          _roomSearchField(),
+          const SizedBox(height: 8),
+          ...rooms.map(
+            (r) => ListTile(
+              contentPadding: const EdgeInsets.symmetric(vertical: 7),
+              leading: _roomAvatar(r),
+              title: Text(
+                r['name']?.toString() ?? 'Người bạn Petie',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: (r['unreadCount'] as num? ?? 0) > 0
+                      ? FontWeight.w800
+                      : FontWeight.w500,
+                ),
+              ),
+              subtitle: Text(
+                _roomPreview(r, s),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_roomTime(r['lastMessageAt'])),
+                  ?_unreadBadge(r),
+                ],
+              ),
+              onTap: () => _chat(r),
+            ),
           ),
-      ],
+          if (rooms.isEmpty)
+            _empty(
+              query.isEmpty
+                  ? 'Mở một báo cáo SOS để liên hệ chủ thú cưng.'
+                  : 'Không tìm thấy hội thoại phù hợp.',
+            ),
+        ],
+      ),
     );
   }
 

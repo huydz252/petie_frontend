@@ -14,11 +14,29 @@ import 'package:petie/presentation/widgets/sos_map.dart';
 import 'package:petie/presentation/explore_page.dart';
 import 'package:petie/presentation/activity_page.dart';
 import 'package:petie/presentation/home_page.dart';
+import 'package:petie/presentation/new_chat_page.dart';
 import 'package:petie/presentation/app_bloc.dart';
 import 'package:latlong2/latlong.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets('new message shows suggested recipients', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repository = AppRepository(prefs);
+    repository.local['posts'] = [
+      {
+        'id': 'p1',
+        'author': {'id': 'friend-1', 'fullName': 'Mai Anh'},
+      },
+    ];
+    await tester.pumpWidget(
+      MaterialApp(home: NewChatPage(repository: repository)),
+    );
+    await tester.pump();
+    expect(find.text('Tin nhắn mới'), findsOneWidget);
+    expect(find.text('Mai Anh'), findsOneWidget);
+  });
   testWidgets('explore finds an account and opens its posts', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -488,13 +506,12 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       await tester.pumpWidget(PetieApp(prefs: prefs, demoMode: true));
       await tester.pump(const Duration(seconds: 1));
-      await tester.tap(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.byIcon(Icons.favorite_outline),
-        ),
-      );
-      await tester.pumpAndSettle();
+      tester
+          .widget<PopupMenuButton<String>>(find.byType(PopupMenuButton<String>))
+          .onSelected!('health');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.ensureVisible(find.text('Thêm hồ sơ'));
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('Thêm hồ sơ'));
       await tester.pumpAndSettle();
       final field = find.widgetWithText(TextFormField, 'Ảnh đính kèm');
@@ -705,20 +722,12 @@ void main() {
     await tester.pumpWidget(PetieApp(prefs: prefs, demoMode: true));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('petie'), findsOneWidget);
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.byIcon(Icons.favorite_outline),
-      ),
-    );
+    tester
+        .widget<PopupMenuButton<String>>(find.byType(PopupMenuButton<String>))
+        .onSelected!('health');
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Hộ chiếu sức khỏe'), findsOneWidget);
-    await tester.tap(
-      find.descendant(
-        of: find.byType(NavigationBar),
-        matching: find.byIcon(Icons.radar),
-      ),
-    );
+    await tester.tap(find.byTooltip('SOS tìm bé'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Cùng đưa bé về nhà'), findsOneWidget);
   });
