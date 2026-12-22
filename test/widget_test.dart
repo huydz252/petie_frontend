@@ -55,6 +55,21 @@ void main() {
       isFalse,
     );
   });
+  test('video viewer only uses video media from a mixed post', () {
+    expect(
+      videoUrlsForPost({
+        'mediaUrls': [
+          'https://media.example/cover.jpg',
+          'https://media.example/clip.MP4?token=one',
+          'https://media.example/second.mp4',
+        ],
+      }),
+      [
+        'https://media.example/clip.MP4?token=one',
+        'https://media.example/second.mp4',
+      ],
+    );
+  });
   testWidgets('new message shows suggested recipients', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -352,10 +367,22 @@ void main() {
     SharedPreferences.setMockInitialValues({'userId': 'user-1'});
     final prefs = await SharedPreferences.getInstance();
     final repo = AppRepository(prefs, demo: false);
+    Uri? storiesUri;
+    repo.api.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (options.uri.queryParameters['storiesOnly'] == 'true') {
+            storiesUri = options.uri;
+          }
+          handler.next(options);
+        },
+      ),
+    );
     repo.api.dio.httpClientAdapter = _InboxCountAdapter();
     final data = await repo.load();
     expect((data['notifications'] as List).length, 50);
     expect(data['unreadNotificationCount'], 75);
+    expect(storiesUri?.queryParameters, {'limit': '50', 'storiesOnly': 'true'});
   });
   test('demo notification pages do not repeat older entries', () async {
     SharedPreferences.setMockInitialValues({});
@@ -419,6 +446,7 @@ void main() {
       (state) => state.data['postsTotal'] == 65,
     );
     expect(first.list('posts').length, 50);
+    expect(first.list('storyPosts').length, 65);
     bloc.add(LoadMorePosts());
     final second = await bloc.stream.firstWhere(
       (state) => state.data['postsPage'] == 2,
@@ -448,6 +476,30 @@ void main() {
     expect((page['items'] as List).single['id'], 'post-51');
     expect(requestedUri?.path, '/api/v1/posts');
     expect(requestedUri?.queryParameters, {'page': '2', 'limit': '50'});
+  });
+  test('production video feed requests only MP4 posts', () async {
+    SharedPreferences.setMockInitialValues({'userId': 'user-1'});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs, demo: false);
+    Uri? requestedUri;
+    repo.api.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          requestedUri = options.uri;
+          handler.next(options);
+        },
+      ),
+    );
+    repo.api.dio.httpClientAdapter = _RecordingAdapter(
+      [],
+      response: '{"items":[],"page":1,"total":0}',
+    );
+    await repo.mediaFeedPage(1);
+    expect(requestedUri?.queryParameters, {
+      'page': '1',
+      'limit': '20',
+      'videoOnly': 'true',
+    });
   });
   test('post notifications can fetch an older post by ID', () async {
     SharedPreferences.setMockInitialValues({});
@@ -683,6 +735,7 @@ void main() {
     final restored = await AppRepository(prefs).load();
     expect(restored['posts'][0]['mediaUrls'][0], url);
     expect(url, startsWith('data:video/mp4;base64,'));
+    expect((await repo.mediaFeedPage(1))['items'], isNotEmpty);
   });
   test('editing a caption keeps every image in the post', () async {
     SharedPreferences.setMockInitialValues({});

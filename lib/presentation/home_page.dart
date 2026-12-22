@@ -47,6 +47,12 @@ bool isPetStoryActive(Json post, String petId, DateTime now) {
   return tagged && (post['mediaUrls'] as List? ?? const []).isNotEmpty;
 }
 
+List<String> videoUrlsForPost(Json post) =>
+    (post['mediaUrls'] as List? ?? const [])
+        .map((url) => url.toString())
+        .where(isVideoMediaUrl)
+        .toList();
+
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
   @override
@@ -991,8 +997,12 @@ class _HomePageState extends State<HomePage> {
     final petId = pet['id']?.toString();
     final now = DateTime.now();
     return petId != null &&
-        state.list('posts').any((post) => isPetStoryActive(post, petId, now));
+        _storyPosts(state).any((post) => isPetStoryActive(post, petId, now));
   }
+
+  List<Json> _storyPosts(AppState state) => state.data.containsKey('storyPosts')
+      ? state.list('storyPosts')
+      : state.list('posts');
 
   String _storyAge(Object? value) {
     final createdAt = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
@@ -1053,7 +1063,7 @@ class _HomePageState extends State<HomePage> {
     final petId = pet['id']?.toString();
     final petName = pet['name']?.toString() ?? 'Bạn nhỏ';
     final now = DateTime.now();
-    final stories = state.list('posts').where((post) {
+    final stories = _storyPosts(state).where((post) {
       return petId != null && isPetStoryActive(post, petId, now);
     }).toList();
     final List<Json> frames = [];
@@ -1376,13 +1386,14 @@ class _HomePageState extends State<HomePage> {
           GestureDetector(
             onTap: () {
               final urls = (p['mediaUrls'] as List).cast<String>();
-              if (urls.any((url) => url.toLowerCase().contains('.mp4'))) {
+              if (urls.any(isVideoMediaUrl)) {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (_) => _MediaViewerPage(
                       repository: bloc.repository,
                       firstPost: p,
+                      initialVideoUrl: urls.firstWhere(isVideoMediaUrl),
                       onComments: _comments,
                     ),
                   ),
@@ -1395,7 +1406,7 @@ class _HomePageState extends State<HomePage> {
                 urls: (p['mediaUrls'] as List)
                     .map((url) => url.toString())
                     .toList(),
-                photoBuilder: (url) => url.toLowerCase().contains('.mp4')
+                photoBuilder: (url) => isVideoMediaUrl(url)
                     ? _PostVideo(
                         url: url,
                         onOpen: () => Navigator.push(
@@ -1404,6 +1415,7 @@ class _HomePageState extends State<HomePage> {
                             builder: (_) => _MediaViewerPage(
                               repository: bloc.repository,
                               firstPost: p,
+                              initialVideoUrl: url,
                               onComments: _comments,
                             ),
                           ),
@@ -5158,11 +5170,13 @@ class _MediaViewerPage extends StatefulWidget {
   const _MediaViewerPage({
     required this.repository,
     required this.firstPost,
+    this.initialVideoUrl,
     required this.onComments,
   });
 
   final PetRepository repository;
   final Json? firstPost;
+  final String? initialVideoUrl;
   final ValueChanged<Json> onComments;
 
   @override
@@ -5190,7 +5204,7 @@ class _MediaViewerPageState extends State<_MediaViewerPage> {
     try {
       final result = await widget.repository.mediaFeedPage(nextPage);
       final incoming = List<Json>.from(result['items'] ?? [])
-          .where((post) => (post['mediaUrls'] as List? ?? []).isNotEmpty)
+          .where((post) => videoUrlsForPost(post).isNotEmpty)
           .toList();
       if (!mounted) return;
       final known = posts.map((post) => post['id']).toSet();
@@ -5228,16 +5242,21 @@ class _MediaViewerPageState extends State<_MediaViewerPage> {
             },
             itemBuilder: (context, index) {
               final post = posts[index];
-              final urls = (post['mediaUrls'] as List? ?? [])
-                  .map((e) => e.toString())
-                  .toList();
+              final videos = videoUrlsForPost(post);
+              final initialVideo = index == 0 ? widget.initialVideoUrl : null;
+              final urls = [
+                if (initialVideo != null && videos.contains(initialVideo))
+                  initialVideo
+                else if (videos.isNotEmpty)
+                  videos.first,
+              ];
               return Stack(
                 fit: StackFit.expand,
                 children: [
                   _PostCarousel(
                     key: ValueKey('viewer-${post['id']}'),
                     urls: urls,
-                    photoBuilder: (url) => url.toLowerCase().contains('.mp4')
+                    photoBuilder: (url) => isVideoMediaUrl(url)
                         ? _PostVideo(
                             key: ValueKey(url),
                             url: url,

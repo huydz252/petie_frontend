@@ -10,6 +10,7 @@ import 'package:dio/dio.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
 import '../core/api_client.dart';
+import '../core/media_url.dart';
 import '../domain/pet_repository.dart';
 
 class AppRepository implements PetRepository {
@@ -284,6 +285,7 @@ class AppRepository implements PetRepository {
           .take(50)
           .toList();
       final posts = List<Json>.from(data['posts'] ?? []);
+      data['storyPosts'] = posts;
       data['posts'] = posts.take(50).toList();
       data['postsTotal'] = posts.length;
       data['postsPage'] = 1;
@@ -298,6 +300,7 @@ class AppRepository implements PetRepository {
       return {
         'pets': [],
         'posts': [],
+        'storyPosts': [],
         'postsTotal': 0,
         'postsPage': 1,
         'sos': [],
@@ -310,6 +313,7 @@ class AppRepository implements PetRepository {
     final result = await Future.wait([
       api.dio.get('/pets'),
       api.dio.get('/posts?limit=50'),
+      api.dio.get('/posts?limit=50&storiesOnly=true'),
       api.dio.get(
         '/sos/nearby',
         queryParameters: {
@@ -346,13 +350,13 @@ class AppRepository implements PetRepository {
     } on DioException catch (error) {
       if (error.response?.statusCode != 404) rethrow;
     }
-    final profile = Json.from(result[5].data);
+    final profile = Json.from(result[6].data);
     try {
       profile.addAll(await followState(userId!));
     } on DioException catch (error) {
       if (error.response?.statusCode != 404) rethrow;
     }
-    await _syncMedicalReminders(List<Json>.from(result[3].data));
+    await _syncMedicalReminders(List<Json>.from(result[4].data));
     return {
       'centerLat': prefs.getDouble('latitude') ?? 10.7769,
       'centerLng': prefs.getDouble('longitude') ?? 106.7009,
@@ -363,9 +367,10 @@ class AppRepository implements PetRepository {
       'posts': result[1].data['items'],
       'postsTotal': result[1].data['total'],
       'postsPage': 1,
-      'sos': result[2].data,
-      'medical': result[3].data,
-      'rooms': result[4].data,
+      'storyPosts': result[2].data['items'],
+      'sos': result[3].data,
+      'medical': result[4].data,
+      'rooms': result[5].data,
       'notifications': notifications,
       'unreadNotificationCount': unreadNotificationCount,
       'profile': profile,
@@ -403,7 +408,7 @@ class AppRepository implements PetRepository {
     final posts = List<Json>.from(local['posts'] ?? [])
         .where(
           (post) => (post['mediaUrls'] as List? ?? []).any(
-            (url) => url.toString().toLowerCase().contains('.mp4'),
+            (url) => isVideoMediaUrl(url.toString()),
           ),
         )
         .toList();

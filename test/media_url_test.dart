@@ -2,6 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:petie/core/media_url.dart';
 
 void main() {
+  test('video media URLs recognize stored MP4 links and demo data URLs', () {
+    expect(isVideoMediaUrl('https://media.example/clip.mp4?token=one'), isTrue);
+    expect(isVideoMediaUrl('data:video/mp4;base64,AAAA'), isTrue);
+    expect(isVideoMediaUrl('https://media.example/cover.jpg'), isFalse);
+  });
+
   test('old Petie S3 media URLs use the current HTTPS API', () {
     expect(
       publicMediaUrl(

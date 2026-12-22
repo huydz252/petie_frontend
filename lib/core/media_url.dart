@@ -1,4 +1,10 @@
 /// Rewrites media links saved before the API moved from its public IP to HTTPS.
+bool isVideoMediaUrl(String url) {
+  final value = url.toLowerCase();
+  if (value.startsWith('data:video/mp4')) return true;
+  return Uri.tryParse(url)?.path.toLowerCase().endsWith('.mp4') == true;
+}
+
 String publicMediaUrl(String url) {
   final uri = Uri.tryParse(url);
   if (uri == null ||
