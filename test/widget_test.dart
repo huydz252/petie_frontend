@@ -847,6 +847,55 @@ void main() {
     expect(find.textContaining('Quá hạn 1 ngày'), findsOneWidget);
     expect(find.textContaining('Đến hạn ngày mai'), findsOneWidget);
   });
+  testWidgets('activity shows one recent chat row per person', (tester) async {
+    Map<String, dynamic>? selectedRoom;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ActivityPage(
+          state: AppState(
+            data: {
+              'rooms': [
+                {
+                  'id': 'room-new',
+                  'otherUserId': 'alice-id',
+                  'name': 'Alice',
+                  'lastMessage': 'Tin mới nhất',
+                },
+                {
+                  'id': 'room-old',
+                  'otherUserId': 'alice-id',
+                  'name': 'Alice cũ',
+                  'lastMessage': 'Tin cũ',
+                },
+                {
+                  'id': 'room-bob',
+                  'otherUserId': 'bob-id',
+                  'name': 'Bob',
+                  'lastMessage': 'Chào bạn',
+                },
+              ],
+              'notifications': [
+                {
+                  'id': 'message-one',
+                  'kind': 'CHAT_MESSAGE',
+                  'title': 'Bạn có tin nhắn mới',
+                  'body': 'Không được lặp ở Dành cho bạn',
+                },
+              ],
+            },
+          ),
+          onRoomSelected: (room) => selectedRoom = room,
+        ),
+      ),
+    );
+    expect(find.text('Alice'), findsOneWidget);
+    expect(find.text('Alice cũ'), findsNothing);
+    expect(find.text('Bob'), findsOneWidget);
+    expect(find.text('Không được lặp ở Dành cho bạn'), findsNothing);
+    await tester.tap(find.text('Alice'));
+    await tester.pump();
+    expect(selectedRoom?['id'], 'room-new');
+  });
   testWidgets('activity uses server unread total beyond its first page', (
     tester,
   ) async {
