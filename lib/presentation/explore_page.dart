@@ -255,7 +255,7 @@ class _ExplorePageState extends State<ExplorePage> {
             children: [
               TextField(
                 controller: searchController,
-                autofocus: true,
+                autofocus: false,
                 textInputAction: TextInputAction.search,
                 onChanged: _onSearchChanged,
                 onSubmitted: (_) => FocusScope.of(context).unfocus(),

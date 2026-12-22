@@ -160,7 +160,7 @@ class _HomePageState extends State<HomePage> {
       final unreadMessages = _unreadTotal(state);
       final unreadNotifications = _unreadNotifications(state);
       return Scaffold(
-        appBar: desktopWeb
+        appBar: desktopWeb || tab == 4 || tab == 5 || tab == 6 || tab == 8
             ? null
             : AppBar(
                 toolbarHeight: 64,
@@ -227,6 +227,15 @@ class _HomePageState extends State<HomePage> {
                           case 'activity':
                             _openActivity(state);
                             break;
+                          case 'pets':
+                            setState(() => tab = 1);
+                            break;
+                          case 'health':
+                            setState(() => tab = 3);
+                            break;
+                          case 'sos':
+                            setState(() => tab = 2);
+                            break;
                           case 'explore':
                             _openExplore(state);
                             break;
@@ -241,6 +250,30 @@ class _HomePageState extends State<HomePage> {
                         }
                       },
                       itemBuilder: (context) => [
+                        const PopupMenuItem(
+                          value: 'pets',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.pets_outlined),
+                            title: Text('Thú cưng'),
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'health',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.favorite_outline),
+                            title: Text('Sổ y tế'),
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'sos',
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.radar_rounded),
+                            title: Text('SOS tìm bé'),
+                          ),
+                        ),
                         PopupMenuItem(
                           value: 'activity',
                           child: ListTile(
@@ -302,32 +335,39 @@ class _HomePageState extends State<HomePage> {
                       icon: const Icon(Icons.search_rounded),
                     ),
                   ],
-                  Padding(
-                    padding: const EdgeInsets.only(right: 2),
-                    child: InkResponse(
-                      radius: 26,
-                      onTap: () => _openProfile(state),
-                      child: Container(
-                        width: 36,
-                        height: 36,
-                        padding: const EdgeInsets.all(2),
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: LinearGradient(
-                            colors: [instaPurple, coral, instaOrange],
+                  if (compactToolbar)
+                    IconButton(
+                      tooltip: 'SOS tìm bé',
+                      onPressed: () => setState(() => tab = 2),
+                      icon: const Icon(Icons.radar_rounded),
+                    ),
+                  if (!compactToolbar)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 2),
+                      child: InkResponse(
+                        radius: 26,
+                        onTap: () => _openProfile(state),
+                        child: Container(
+                          width: 36,
+                          height: 36,
+                          padding: const EdgeInsets.all(2),
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              colors: [instaPurple, coral, instaOrange],
+                            ),
                           ),
-                        ),
-                        child: const CircleAvatar(
-                          backgroundColor: Color(0xFFFFF5F8),
-                          child: Icon(
-                            Icons.person_rounded,
-                            color: coral,
-                            size: 20,
+                          child: const CircleAvatar(
+                            backgroundColor: Color(0xFFFFF5F8),
+                            child: Icon(
+                              Icons.person_rounded,
+                              color: coral,
+                              size: 20,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
                   if (!compactToolbar)
                     IconButton(
                       tooltip: 'Làm mới',
@@ -363,14 +403,16 @@ class _HomePageState extends State<HomePage> {
                           2 => _sos(state),
                           3 => _health(state),
                           4 => _rooms(state),
-                          5 when desktopWeb => _exploreView(state),
-                          6 when desktopWeb => _profileView(
-                            state,
-                            inline: true,
-                          ),
+                          5 => _exploreView(state),
+                          6 => _profileView(state, inline: true),
                           7 when desktopWeb => _activityView(
                             state,
                             inline: true,
+                          ),
+                          8 => _MediaViewerPage(
+                            repository: bloc.repository,
+                            firstPost: null,
+                            onComments: _comments,
                           ),
                           _ => _feed(state),
                         },
@@ -396,12 +438,18 @@ class _HomePageState extends State<HomePage> {
         bottomNavigationBar: desktopWeb
             ? null
             : NavigationBar(
-                selectedIndex: tab < 5 ? tab : 0,
+                selectedIndex: switch (tab) {
+                  8 => 1,
+                  4 => 2,
+                  5 => 3,
+                  6 => 4,
+                  _ => 0,
+                },
                 onDestinationSelected: (value) {
                   if (value == 0) {
                     _refreshFeed();
                   } else {
-                    setState(() => tab = value);
+                    setState(() => tab = [0, 8, 4, 5, 6][value]);
                   }
                 },
                 labelBehavior:
@@ -413,16 +461,9 @@ class _HomePageState extends State<HomePage> {
                     label: 'Bảng tin',
                   ),
                   const NavigationDestination(
-                    icon: Icon(Icons.pets_outlined),
-                    label: 'Thú cưng',
-                  ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.radar),
-                    label: 'SOS',
-                  ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.favorite_outline),
-                    label: 'Sổ y tế',
+                    icon: Icon(Icons.play_circle_outline_rounded),
+                    selectedIcon: Icon(Icons.play_circle_fill_rounded),
+                    label: 'Video',
                   ),
                   NavigationDestination(
                     icon: Badge(
@@ -433,6 +474,27 @@ class _HomePageState extends State<HomePage> {
                       child: const Icon(Icons.chat_bubble_outline),
                     ),
                     label: 'Tin nhắn',
+                  ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.search_rounded),
+                    label: 'Khám phá',
+                  ),
+                  NavigationDestination(
+                    icon: CircleAvatar(
+                      radius: 14,
+                      backgroundImage:
+                          state.data['profile']?['avatarUrl'] is String
+                          ? NetworkImage(
+                              publicMediaUrl(
+                                state.data['profile']['avatarUrl'].toString(),
+                              ),
+                            )
+                          : null,
+                      child: state.data['profile']?['avatarUrl'] is String
+                          ? null
+                          : const Icon(Icons.person_rounded, size: 18),
+                    ),
+                    label: 'Hồ sơ',
                   ),
                 ],
               ),
@@ -599,6 +661,18 @@ class _HomePageState extends State<HomePage> {
     onAddPet: () {
       if (!inline) Navigator.pop(context);
       setState(() => tab = 1);
+    },
+    onOpenPets: () {
+      if (!inline) Navigator.pop(context);
+      setState(() => tab = 1);
+    },
+    onOpenSos: () {
+      if (!inline) Navigator.pop(context);
+      setState(() => tab = 2);
+    },
+    onOpenHealth: () {
+      if (!inline) Navigator.pop(context);
+      setState(() => tab = 3);
     },
   );
 
@@ -5016,7 +5090,7 @@ class _MediaViewerPage extends StatefulWidget {
   });
 
   final PetRepository repository;
-  final Json firstPost;
+  final Json? firstPost;
   final ValueChanged<Json> onComments;
 
   @override
@@ -5024,7 +5098,9 @@ class _MediaViewerPage extends StatefulWidget {
 }
 
 class _MediaViewerPageState extends State<_MediaViewerPage> {
-  late final List<Json> posts = [widget.firstPost];
+  late final List<Json> posts = [
+    if (widget.firstPost != null) widget.firstPost!,
+  ];
   int page = 0;
   int nextPage = 1;
   bool loading = false;
@@ -5181,15 +5257,38 @@ class _MediaViewerPageState extends State<_MediaViewerPage> {
               );
             },
           ),
-          Positioned(
-            left: 8,
-            top: 8,
-            child: IconButton(
-              tooltip: 'Đóng',
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close, color: Colors.white),
+          if (posts.isEmpty)
+            Center(
+              child: loading
+                  ? const CircularProgressIndicator()
+                  : const Text(
+                      'Chưa có ảnh hoặc video để xem.',
+                      style: TextStyle(color: Colors.white),
+                    ),
             ),
-          ),
+          if (widget.firstPost != null)
+            Positioned(
+              left: 8,
+              top: 8,
+              child: IconButton(
+                tooltip: 'Đóng',
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close, color: Colors.white),
+              ),
+            )
+          else
+            const Positioned(
+              left: 16,
+              top: 12,
+              child: Text(
+                'Video',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
         ],
       ),
     ),

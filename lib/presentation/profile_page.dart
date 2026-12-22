@@ -19,6 +19,9 @@ class ProfilePage extends StatelessWidget {
   final VoidCallback? onLogout;
   final ValueChanged<Map<String, dynamic>> onPostSelected;
   final VoidCallback onAddPet;
+  final VoidCallback onOpenPets;
+  final VoidCallback onOpenSos;
+  final VoidCallback onOpenHealth;
 
   const ProfilePage({
     super.key,
@@ -30,6 +33,9 @@ class ProfilePage extends StatelessWidget {
     this.onLogout,
     required this.onPostSelected,
     required this.onAddPet,
+    required this.onOpenPets,
+    required this.onOpenSos,
+    required this.onOpenHealth,
   });
 
   @override
@@ -75,8 +81,35 @@ class ProfilePage extends StatelessWidget {
             onSelected: (value) {
               if (value == 'refresh') onRefresh();
               if (value == 'logout') onLogout?.call();
+              if (value == 'pets') onOpenPets();
+              if (value == 'sos') onOpenSos();
+              if (value == 'health') onOpenHealth();
             },
             itemBuilder: (_) => [
+              const PopupMenuItem(
+                value: 'pets',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.pets_outlined),
+                  title: Text('Thú cưng'),
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'sos',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.radar_rounded),
+                  title: Text('SOS tìm bé'),
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'health',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.favorite_outline),
+                  title: Text('Sổ y tế'),
+                ),
+              ),
               const PopupMenuItem(
                 value: 'refresh',
                 child: ListTile(
