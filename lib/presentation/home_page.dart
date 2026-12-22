@@ -1874,8 +1874,7 @@ class _HomePageState extends State<HomePage> {
       if (sosSavedOnly && !savedSosIds.contains(a['id']?.toString())) {
         return false;
       }
-      if (sosRewardOnly &&
-          ((a['rewardAmount'] as num?)?.toDouble() ?? 0) <= 0) {
+      if (sosRewardOnly && (_sosNumber(a['rewardAmount']) ?? 0) <= 0) {
         return false;
       }
       if (query.isEmpty) return true;
@@ -2052,7 +2051,7 @@ class _HomePageState extends State<HomePage> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: 4,
                       children: [
-                        if (((a['rewardAmount'] as num?)?.toDouble() ?? 0) > 0)
+                        if ((_sosNumber(a['rewardAmount']) ?? 0) > 0)
                           Chip(
                             visualDensity: VisualDensity.compact,
                             avatar: const Icon(
@@ -2178,12 +2177,17 @@ class _HomePageState extends State<HomePage> {
       DateTime.tryParse(alert['createdAt']?.toString() ?? '') ??
       DateTime.fromMillisecondsSinceEpoch(0);
 
+  double? _sosNumber(Object? value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '');
+  }
+
   double? _sosDistanceMeters(AppState state, Json alert) {
     if (state.data['hasLocation'] != true) return null;
-    final centerLat = (state.data['centerLat'] as num?)?.toDouble();
-    final centerLng = (state.data['centerLng'] as num?)?.toDouble();
-    final lostLat = (alert['lostLatitude'] as num?)?.toDouble();
-    final lostLng = (alert['lostLongitude'] as num?)?.toDouble();
+    final centerLat = _sosNumber(state.data['centerLat']);
+    final centerLng = _sosNumber(state.data['centerLng']);
+    final lostLat = _sosNumber(alert['lostLatitude']);
+    final lostLng = _sosNumber(alert['lostLongitude']);
     if (centerLat == null ||
         centerLng == null ||
         lostLat == null ||
@@ -2226,10 +2230,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   double? _sightingDistanceMeters(Json alert, Json report) {
-    final lostLat = (alert['lostLatitude'] as num?)?.toDouble();
-    final lostLng = (alert['lostLongitude'] as num?)?.toDouble();
-    final sightingLat = (report['latitude'] as num?)?.toDouble();
-    final sightingLng = (report['longitude'] as num?)?.toDouble();
+    final lostLat = _sosNumber(alert['lostLatitude']);
+    final lostLng = _sosNumber(alert['lostLongitude']);
+    final sightingLat = _sosNumber(report['latitude']);
+    final sightingLng = _sosNumber(report['longitude']);
     final coordinates = [lostLat, lostLng, sightingLat, sightingLng];
     if (coordinates.any((value) => value == null || !value.isFinite)) {
       return null;
@@ -2320,7 +2324,7 @@ class _HomePageState extends State<HomePage> {
             onPressed: () async {
               final petName = a['pet']?['name'] ?? 'bé';
               final address = a['lastSeenAddress'] ?? 'Chưa có địa chỉ';
-              final reward = (a['rewardAmount'] as num?)?.toDouble() ?? 0;
+              final reward = _sosNumber(a['rewardAmount']) ?? 0;
               await Clipboard.setData(
                 ClipboardData(
                   text: [
