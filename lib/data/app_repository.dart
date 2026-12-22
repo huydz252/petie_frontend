@@ -396,12 +396,16 @@ class AppRepository implements PetRepository {
       return Json.from(
         (await api.dio.get(
           '/posts',
-          queryParameters: {'page': page, 'limit': limit, 'mediaOnly': true},
+          queryParameters: {'page': page, 'limit': limit, 'videoOnly': true},
         )).data,
       );
     }
     final posts = List<Json>.from(local['posts'] ?? [])
-        .where((post) => (post['mediaUrls'] as List? ?? []).isNotEmpty)
+        .where(
+          (post) => (post['mediaUrls'] as List? ?? []).any(
+            (url) => url.toString().toLowerCase().contains('.mp4'),
+          ),
+        )
         .toList();
     return {
       'items': posts.skip((page - 1) * limit).take(limit).toList(),

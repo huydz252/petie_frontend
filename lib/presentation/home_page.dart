@@ -30,6 +30,23 @@ const coral = Color(0xFFC13584);
 const instaOrange = Color(0xFFFF7A59);
 const instaPurple = Color(0xFF833AB4);
 
+bool isPetStoryActive(Json post, String petId, DateTime now) {
+  final createdAt = DateTime.tryParse(post['createdAt']?.toString() ?? '')
+      ?.toLocal();
+  if (createdAt == null ||
+      now.difference(createdAt) < Duration.zero ||
+      now.difference(createdAt) >= const Duration(hours: 24)) {
+    return false;
+  }
+  final tags = post['taggedPets'] as List? ?? const [];
+  final tagged = tags.any((tag) {
+    final taggedPet = tag['pet'] as Map?;
+    return tag['petId']?.toString() == petId ||
+        taggedPet?['id']?.toString() == petId;
+  });
+  return tagged && (post['mediaUrls'] as List? ?? const []).isNotEmpty;
+}
+
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
   @override
@@ -970,69 +987,74 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  bool _hasActivePetStory(AppState state, Json pet) {
+    final petId = pet['id']?.toString();
+    final now = DateTime.now();
+    return petId != null &&
+        state.list('posts').any((post) => isPetStoryActive(post, petId, now));
+  }
+
+  String _storyAge(Object? value) {
+    final createdAt = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+    if (createdAt == null) return '';
+    final minutes = DateTime.now().difference(createdAt).inMinutes;
+    if (minutes < 1) return 'vừa xong';
+    if (minutes < 60) return '$minutes phút';
+    return '${minutes ~/ 60} giờ';
+  }
+
   Widget _petSwitcher(AppState state) => SizedBox(
     height: 96,
     child: ListView(
       scrollDirection: Axis.horizontal,
-      children: state
-          .list('pets')
-          .map(
-            (p) => GestureDetector(
-              onTap: () => _showPetStory(state, p),
-              child: Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Column(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          colors: viewedStories.contains(p['id']?.toString())
-                              ? [
-                                  const Color(0xFFD8D8D8),
-                                  const Color(0xFFF0F0F0),
-                                ]
-                              : [instaPurple, coral, instaOrange],
-                        ),
-                      ),
-                      child: CircleAvatar(
-                        radius: 29,
-                        child: ClipOval(child: _photo(p['avatarUrl'], 60)),
-                      ),
+      children: state.list('pets').map((p) {
+        final hasStory = _hasActivePetStory(state, p);
+        return GestureDetector(
+          onTap: hasStory ? () => _showPetStory(state, p) : null,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      colors:
+                          !hasStory ||
+                              viewedStories.contains(p['id']?.toString())
+                          ? [const Color(0xFFD8D8D8), const Color(0xFFF0F0F0)]
+                          : [instaPurple, coral, instaOrange],
                     ),
-                    const SizedBox(height: 7),
-                    Text(
-                      p['name'],
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                  ),
+                  child: CircleAvatar(
+                    radius: 29,
+                    child: ClipOval(child: _photo(p['avatarUrl'], 60)),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 7),
+                Text(
+                  p['name'],
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
-          )
-          .toList(),
+          ),
+        );
+      }).toList(),
     ),
   );
 
   void _showPetStory(AppState state, Json pet) {
     final petId = pet['id']?.toString();
     final petName = pet['name']?.toString() ?? 'Bạn nhỏ';
+    final now = DateTime.now();
     final stories = state.list('posts').where((post) {
-      final tags = post['taggedPets'] as List? ?? const [];
-      final isTagged = tags.any((tag) {
-        final taggedPet = tag['pet'] as Map?;
-        return tag['petId']?.toString() == petId ||
-            taggedPet?['id']?.toString() == petId;
-      });
-      final author =
-          post['author']?['fullName']?.toString().toLowerCase() ?? '';
-      final authorMentionsPet = author.contains(petName.toLowerCase());
-      return isTagged || authorMentionsPet;
+      return petId != null && isPetStoryActive(post, petId, now);
     }).toList();
     final List<Json> frames = [];
     for (final story in stories) {
@@ -1052,10 +1074,10 @@ class _HomePageState extends State<HomePage> {
       }
     }
     if (frames.isEmpty) {
-      frames.add({
-        'caption': pet['bio'] ?? 'Một ngày thật dễ thương cùng $petName 🐾',
-        'mediaUrls': [pet['avatarUrl']],
-      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$petName chưa có tin trong 24 giờ qua.')),
+      );
+      return;
     }
     final pageController = PageController();
     var activeStory = 0;
@@ -1210,7 +1232,7 @@ class _HomePageState extends State<HomePage> {
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              'Tin hôm nay',
+                              '· ${_storyAge(frames[activeStory]['createdAt'])}',
                               style: TextStyle(
                                 color: Colors.white.withValues(alpha: .72),
                                 fontSize: 12,

@@ -10,6 +10,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:petie/main.dart';
 import 'package:petie/data/app_repository.dart';
+import 'package:petie/domain/pet_repository.dart';
 import 'package:petie/presentation/widgets/sos_map.dart';
 import 'package:petie/presentation/explore_page.dart';
 import 'package:petie/presentation/activity_page.dart';
@@ -20,6 +21,40 @@ import 'package:latlong2/latlong.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('pet story is available for tagged media for exactly 24 hours', () {
+    final now = DateTime(2026, 12, 22, 13);
+    Json postAt(DateTime createdAt) => {
+      'createdAt': createdAt.toIso8601String(),
+      'taggedPets': [
+        {'petId': 'milo'},
+      ],
+      'mediaUrls': ['https://media.example/milo.jpg'],
+    };
+    expect(
+      isPetStoryActive(
+        postAt(now.subtract(const Duration(hours: 23))),
+        'milo',
+        now,
+      ),
+      isTrue,
+    );
+    expect(
+      isPetStoryActive(
+        postAt(now.subtract(const Duration(hours: 24))),
+        'milo',
+        now,
+      ),
+      isFalse,
+    );
+    expect(
+      isPetStoryActive(
+        postAt(now.subtract(const Duration(minutes: 4))),
+        'luna',
+        now,
+      ),
+      isFalse,
+    );
+  });
   testWidgets('new message shows suggested recipients', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
