@@ -65,7 +65,9 @@ class ProfilePage extends StatelessWidget {
           authorName == normalizedName ||
           authorName.startsWith('$normalizedName &');
     }).toList();
-    final gallery = ownPosts;
+    final gallery = profile['posts'] is List
+        ? List<Map<String, dynamic>>.from(profile['posts'] as List)
+        : ownPosts;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
@@ -150,7 +152,7 @@ class ProfilePage extends StatelessWidget {
                             colors: [_purple, _coral, _orange],
                           ),
                         ),
-                        child: ClipOval(child: _photo(avatar, 80)),
+                        child: ClipOval(child: _photo(avatar, 88)),
                       ),
                       Positioned(
                         right: -4,
@@ -172,20 +174,27 @@ class ProfilePage extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(width: 22),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        _stat('${gallery.length}', 'Bài viết'),
-                        _stat('${pets.length}', 'Bạn nhỏ'),
-                        _stat(
-                          '${profile['followerCount'] ?? 0}',
-                          'Theo dõi bạn',
+                        Expanded(
+                          child: _stat(
+                            '${profile['postCount'] ?? gallery.length}',
+                            'Bài viết',
+                          ),
                         ),
-                        _stat(
-                          '${profile['followingCount'] ?? 0}',
-                          'Đang theo dõi',
+                        Expanded(
+                          child: _stat(
+                            '${profile['followerCount'] ?? 0}',
+                            'Người theo dõi',
+                          ),
+                        ),
+                        Expanded(
+                          child: _stat(
+                            '${profile['followingCount'] ?? 0}',
+                            'Đang theo dõi',
+                          ),
                         ),
                       ],
                     ),
@@ -283,41 +292,10 @@ class ProfilePage extends StatelessWidget {
               if (gallery.isEmpty)
                 _emptyGallery(context)
               else
-                GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 3,
-                    mainAxisSpacing: 3,
-                  ),
-                  itemCount: gallery.length,
-                  itemBuilder: (_, index) {
-                    final media = (gallery[index]['mediaUrls'] as List? ?? [])
-                        .firstOrNull;
-                    return GestureDetector(
-                      onTap: () => onPostSelected(
-                        Map<String, dynamic>.from(gallery[index]),
-                      ),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          _photo(media, double.infinity),
-                          if ((gallery[index]['mediaUrls'] as List? ?? [])
-                                  .length >
-                              1)
-                            const Positioned(
-                              right: 7,
-                              top: 7,
-                              child: Icon(
-                                Icons.collections_outlined,
-                                color: Colors.white,
-                              ),
-                            ),
-                        ],
-                      ),
-                    );
-                  },
+                _ProfileGallery(
+                  posts: gallery,
+                  onPostSelected: onPostSelected,
+                  photoBuilder: _photo,
                 ),
             ],
           ),
@@ -333,7 +311,12 @@ class ProfilePage extends StatelessWidget {
         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
       ),
       const SizedBox(height: 2),
-      Text(label, style: const TextStyle(fontSize: 12)),
+      Text(
+        label,
+        maxLines: 2,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 11, height: 1.1),
+      ),
     ],
   );
 
@@ -431,4 +414,120 @@ class ProfilePage extends StatelessWidget {
             child: Icon(Icons.pets, color: _coral),
           ),
         );
+}
+
+class _ProfileGallery extends StatefulWidget {
+  const _ProfileGallery({
+    required this.posts,
+    required this.onPostSelected,
+    required this.photoBuilder,
+  });
+
+  final List<Map<String, dynamic>> posts;
+  final ValueChanged<Map<String, dynamic>> onPostSelected;
+  final Widget Function(dynamic url, double size) photoBuilder;
+
+  @override
+  State<_ProfileGallery> createState() => _ProfileGalleryState();
+}
+
+class _ProfileGalleryState extends State<_ProfileGallery> {
+  int selectedTab = 0;
+
+  bool _hasVideo(Map<String, dynamic> post) =>
+      (post['mediaUrls'] as List? ?? []).any(
+        (url) =>
+            url.toString().startsWith('data:video/') ||
+            Uri.tryParse(url.toString())?.path.toLowerCase().endsWith('.mp4') ==
+                true,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final posts = selectedTab == 0
+        ? widget.posts
+        : widget.posts.where(_hasVideo).toList();
+    final color = Theme.of(context).colorScheme.primary;
+    return Column(
+      children: [
+        Row(
+          children: [
+            for (final (index, icon, label) in [
+              (0, Icons.grid_on_rounded, 'Bài viết'),
+              (1, Icons.play_circle_outline_rounded, 'Video'),
+            ])
+              Expanded(
+                child: InkWell(
+                  onTap: () => setState(() => selectedTab = index),
+                  child: Column(
+                    children: [
+                      Icon(
+                        icon,
+                        color: selectedTab == index ? color : Colors.grey,
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        height: 2,
+                        color: selectedTab == index
+                            ? color
+                            : Colors.transparent,
+                      ),
+                      Semantics(label: label),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (posts.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 36),
+            child: Text('Bạn chưa đăng video.'),
+          )
+        else
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 3,
+              mainAxisSpacing: 3,
+            ),
+            itemCount: posts.length,
+            itemBuilder: (_, index) {
+              final post = posts[index];
+              final media = (post['mediaUrls'] as List? ?? []).firstOrNull;
+              return GestureDetector(
+                onTap: () => widget.onPostSelected(post),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    widget.photoBuilder(media, double.infinity),
+                    if (_hasVideo(post))
+                      const Positioned(
+                        right: 7,
+                        top: 7,
+                        child: Icon(
+                          Icons.play_circle_fill_rounded,
+                          color: Colors.white,
+                        ),
+                      )
+                    else if ((post['mediaUrls'] as List? ?? []).length > 1)
+                      const Positioned(
+                        right: 7,
+                        top: 7,
+                        child: Icon(
+                          Icons.collections_outlined,
+                          color: Colors.white,
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
 }
