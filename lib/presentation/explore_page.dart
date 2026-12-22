@@ -50,12 +50,37 @@ class _ExplorePageState extends State<ExplorePage> {
   Future<void> _loadSuggestions() async {
     try {
       final users = await widget.repository?.suggestedUsers();
-      if (mounted && users != null) {
-        setState(() => _suggestedAccounts = users);
+      if (mounted) {
+        setState(() {
+          _suggestedAccounts = users != null && users.isNotEmpty
+              ? users
+              : _feedAuthorSuggestions();
+        });
       }
     } catch (_) {
-      // Older servers may not expose suggestions yet; search remains available.
+      if (mounted) {
+        setState(() => _suggestedAccounts = _feedAuthorSuggestions());
+      }
     }
+  }
+
+  List<Json> _feedAuthorSuggestions() {
+    final currentUserId = widget.repository?.userId;
+    final authors = <String, Json>{};
+    for (final post in widget.state.list('posts')) {
+      final author = post['author'] as Map?;
+      final id = author?['id']?.toString();
+      final name = author?['fullName']?.toString().trim() ?? '';
+      if (author == null || id == null || id == currentUserId || name.isEmpty) {
+        continue;
+      }
+      final account = authors.putIfAbsent(
+        id,
+        () => {...Json.from(author), 'postCount': 0},
+      );
+      account['postCount'] = (account['postCount'] as int) + 1;
+    }
+    return authors.values.take(8).toList();
   }
 
   Future<void> _followAccount(Json account) async {
