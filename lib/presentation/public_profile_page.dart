@@ -10,11 +10,13 @@ class PublicProfilePage extends StatefulWidget {
     required this.repository,
     required this.userId,
     this.onPostSelected,
+    this.onMessage,
   });
 
   final PetRepository repository;
   final String userId;
   final ValueChanged<Json>? onPostSelected;
+  final ValueChanged<Json>? onMessage;
 
   @override
   State<PublicProfilePage> createState() => _PublicProfilePageState();
@@ -126,21 +128,37 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                             : const LinearProgressIndicator();
                       }
                       final isFollowing = state['isFollowing'] == true;
-                      return Row(
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Text(
-                              '${state['followerCount'] ?? 0} người theo dõi',
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${state['followerCount'] ?? 0} người theo dõi',
+                                ),
+                              ),
+                              FilledButton.tonal(
+                                onPressed: saving
+                                    ? null
+                                    : () => _toggleFollow(isFollowing),
+                                child: Text(
+                                  isFollowing ? 'Đang theo dõi' : 'Theo dõi',
+                                ),
+                              ),
+                            ],
                           ),
-                          FilledButton.tonal(
-                            onPressed: saving
-                                ? null
-                                : () => _toggleFollow(isFollowing),
-                            child: Text(
-                              isFollowing ? 'Đang theo dõi' : 'Theo dõi',
+                          if (widget.onMessage != null) ...[
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () => widget.onMessage!(user),
+                                icon: const Icon(Icons.send_outlined),
+                                label: const Text('Nhắn tin'),
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       );
                     },

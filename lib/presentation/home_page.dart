@@ -150,6 +150,10 @@ class _HomePageState extends State<HomePage> {
           repository: bloc.repository,
           userId: id,
           onPostSelected: _comments,
+          onMessage: (user) => _startChat(
+            user['id']?.toString() ?? id,
+            name: user['fullName']?.toString(),
+          ),
         ),
       ),
     );
@@ -4176,6 +4180,10 @@ class _HomePageState extends State<HomePage> {
     state: state,
     onPostSelected: _openExplorePost,
     repository: bloc.repository,
+    onMessage: (user) => _startChat(
+      user['id']?.toString() ?? '',
+      name: user['fullName']?.toString(),
+    ),
   );
 
   void _openExplore(AppState state) {

@@ -14,12 +14,14 @@ const _coral = Color(0xFFC13584);
 class ExplorePage extends StatefulWidget {
   final AppState state;
   final ValueChanged<Json>? onPostSelected;
+  final ValueChanged<Json>? onMessage;
   final PetRepository? repository;
 
   const ExplorePage({
     super.key,
     required this.state,
     this.onPostSelected,
+    this.onMessage,
     this.repository,
   });
 
@@ -526,6 +528,7 @@ class _ExplorePageState extends State<ExplorePage> {
             repository: repository!,
             userId: accountId,
             onPostSelected: widget.onPostSelected,
+            onMessage: widget.onMessage,
           ),
         ),
       );
