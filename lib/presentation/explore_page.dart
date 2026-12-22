@@ -38,6 +38,7 @@ class _ExplorePageState extends State<ExplorePage> {
   int _requestSerial = 0;
   int _searchPage = 1;
   List<Json> _suggestedAccounts = [];
+  bool _suggestionsLoading = true;
   final Set<String> _followingAccountIds = {};
   final Set<String> _followedAccountIds = {};
 
@@ -65,11 +66,15 @@ class _ExplorePageState extends State<ExplorePage> {
           _suggestedAccounts = users != null && users.isNotEmpty
               ? users
               : _feedAuthorSuggestions();
+          _suggestionsLoading = false;
         });
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _suggestedAccounts = _feedAuthorSuggestions());
+        setState(() {
+          _suggestedAccounts = _feedAuthorSuggestions();
+          _suggestionsLoading = false;
+        });
       }
     }
   }
@@ -321,6 +326,29 @@ class _ExplorePageState extends State<ExplorePage> {
                   _accountTile(account, showFollowButton: true),
                 const SizedBox(height: 18),
               ],
+              if (normalized.isEmpty && accounts.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 4, 0, 20),
+                  child: Row(
+                    children: [
+                      if (_suggestionsLoading)
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      else
+                        const Icon(Icons.people_outline_rounded, color: _coral),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _suggestionsLoading ? 'Đang tìm người để kết nối…' : 'Chưa có gợi ý lúc này. Hãy tìm theo tên người dùng hoặc tên thú cưng.',
+                          style: const TextStyle(color: Colors.white70),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               Text(
                 normalized.isEmpty
                     ? 'Khám phá cộng đồng'
