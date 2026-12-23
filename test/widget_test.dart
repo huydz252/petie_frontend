@@ -55,6 +55,18 @@ void main() {
       isFalse,
     );
   });
+  test('demo public profile includes its pets and public details', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    final profile = await repo.publicProfile('demo:Mai Anh');
+    expect(profile['petCount'], 1);
+    expect((profile['pets'] as List).single, containsPair('name', 'Milo'));
+    expect(
+      (profile['pets'] as List).single,
+      containsPair('breed', 'Golden Retriever'),
+    );
+  });
   test('video viewer only uses video media from a mixed post', () {
     expect(
       videoUrlsForPost({

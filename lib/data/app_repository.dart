@@ -241,12 +241,20 @@ class AppRepository implements PetRepository {
               (name != null && post['author']?['fullName'] == name),
         )
         .toList();
+    final pets = List<Json>.from(local['pets'] ?? [])
+        .where(
+          (pet) =>
+              pet['ownerId'] == targetId ||
+              (name != null && pet['ownerName'] == name),
+        )
+        .toList();
     return {
       'id': targetId,
       'fullName': name ?? '',
       'posts': posts,
+      'pets': pets,
       'postCount': posts.length,
-      'petCount': 0,
+      'petCount': pets.length,
     };
   }
 
@@ -1084,6 +1092,7 @@ final Json _seed = {
     {
       'id': 'milo',
       'name': 'Milo',
+      'ownerName': 'Mai Anh',
       'species': 'DOG',
       'breed': 'Golden Retriever',
       'gender': 'MALE',
@@ -1095,6 +1104,7 @@ final Json _seed = {
     {
       'id': 'luna',
       'name': 'Luna',
+      'ownerName': 'Nhà của Luna',
       'species': 'CAT',
       'breed': 'Mèo Anh lông ngắn',
       'gender': 'FEMALE',
