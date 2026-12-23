@@ -348,9 +348,12 @@ class AppRepository implements PetRepository {
           .take(50)
           .toList();
       final posts = List<Json>.from(data['posts'] ?? []);
-      data['storyPosts'] = posts;
-      data['posts'] = posts.take(50).toList();
-      data['postsTotal'] = posts.length;
+      data['storyPosts'] = posts
+          .where((post) => post['isStory'] == true)
+          .toList();
+      final feedPosts = posts.where((post) => post['isStory'] != true).toList();
+      data['posts'] = feedPosts.take(50).toList();
+      data['postsTotal'] = feedPosts.length;
       data['postsPage'] = 1;
       final profile = Json.from(data['profile'] as Map);
       profile['followingCount'] =
@@ -450,7 +453,9 @@ class AppRepository implements PetRepository {
         )).data,
       );
     }
-    final posts = List<Json>.from(local['posts'] ?? []);
+    final posts = List<Json>.from(local['posts'] ?? [])
+        .where((post) => post['isStory'] != true)
+        .toList();
     final start = (page - 1) * limit;
     final items = start >= posts.length
         ? <Json>[]
@@ -469,6 +474,7 @@ class AppRepository implements PetRepository {
       );
     }
     final posts = List<Json>.from(local['posts'] ?? [])
+        .where((post) => post['isStory'] != true)
         .where(
           (post) => (post['mediaUrls'] as List? ?? []).any(
             (url) => isVideoMediaUrl(url.toString()),
@@ -630,13 +636,16 @@ class AppRepository implements PetRepository {
         (pet['taggedPosts'] as List? ?? const [])
             .map((tag) => Json.from(tag['post']))
             .where(
-              (post) => (post['mediaUrls'] as List? ?? const []).isNotEmpty,
+              (post) =>
+                  post['isStory'] == true &&
+                  (post['mediaUrls'] as List? ?? const []).isNotEmpty,
             ),
       );
     }
     return List<Json>.from(local['posts'] ?? [])
         .where(
           (post) =>
+              post['isStory'] == true &&
               (post['mediaUrls'] as List? ?? const []).isNotEmpty &&
               (post['taggedPets'] as List? ?? const []).any(
                 (tag) => tag['petId'] == petId || tag['pet']?['id'] == petId,

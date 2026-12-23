@@ -24,6 +24,7 @@ void main() {
   test('pet story is available for tagged media for exactly 24 hours', () {
     final now = DateTime(2026, 12, 22, 13);
     Json postAt(DateTime createdAt) => {
+      'isStory': true,
       'createdAt': createdAt.toIso8601String(),
       'taggedPets': [
         {'petId': 'milo'},
@@ -54,6 +55,29 @@ void main() {
       ),
       isFalse,
     );
+    expect(
+      isPetStoryActive({...postAt(now), 'isStory': false}, 'milo', now),
+      isFalse,
+    );
+  });
+  test('demo story is available in stories and archive, not in feed', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    final petId = repo.local['pets'][0]['id'].toString();
+    await repo.create('posts', {
+      'caption': 'Một ngày của bé',
+      'mediaUrls': ['https://example.com/story.jpg'],
+      'petIds': [petId],
+      'isStory': true,
+    });
+    final data = await repo.load();
+    expect((data['storyPosts'] as List).length, 1);
+    expect(
+      (data['posts'] as List).any((post) => post['isStory'] == true),
+      isFalse,
+    );
+    expect((await repo.storyArchive(petId)).length, 1);
   });
   test('demo public profile includes its pets and public details', () async {
     SharedPreferences.setMockInitialValues({});
@@ -76,6 +100,7 @@ void main() {
       repo.local['posts'] = [
         {
           'id': 'old-story',
+          'isStory': true,
           'caption': 'Milo ở công viên',
           'mediaUrls': ['https://petie.example/milo.jpg'],
           'taggedPets': [
@@ -483,7 +508,7 @@ void main() {
       (state) => state.data['postsTotal'] == 65,
     );
     expect(first.list('posts').length, 50);
-    expect(first.list('storyPosts').length, 65);
+    expect(first.list('storyPosts'), isEmpty);
     bloc.add(LoadMorePosts());
     final second = await bloc.stream.firstWhere(
       (state) => state.data['postsPage'] == 2,

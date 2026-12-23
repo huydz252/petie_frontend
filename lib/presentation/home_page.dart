@@ -31,6 +31,7 @@ const instaOrange = Color(0xFFFF7A59);
 const instaPurple = Color(0xFF833AB4);
 
 bool isPetStoryActive(Json post, String petId, DateTime now) {
+  if (post['isStory'] != true) return false;
   final createdAt = DateTime.tryParse(post['createdAt']?.toString() ?? '')
       ?.toLocal();
   if (createdAt == null ||
@@ -942,11 +943,22 @@ class _HomePageState extends State<HomePage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(0, 8, 0, 100),
         children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              'Tin hôm nay',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Tin hôm nay',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => _createPost(state.list('pets'), story: true),
+                  icon: const Icon(Icons.add_circle_outline_rounded),
+                  label: const Text('Đăng tin'),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 6),
@@ -4151,7 +4163,15 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _createPost(List<Json> pets) {
+  void _createPost(List<Json> pets, {bool story = false}) {
+    if (story && pets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Thêm thú cưng vào hồ sơ trước khi đăng tin.'),
+        ),
+      );
+      return;
+    }
     final captionController = TextEditingController();
     final pickedImages = <XFile>[];
     final previewBytes = <Uint8List>[];
@@ -4242,7 +4262,9 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(child: Text('Chia sẻ khoảnh khắc')),
+              Expanded(
+                child: Text(story ? 'Đăng tin 24 giờ' : 'Chia sẻ khoảnh khắc'),
+              ),
             ],
           ),
           content: SizedBox(
@@ -4423,7 +4445,17 @@ class _HomePageState extends State<HomePage> {
               onPressed: saving
                   ? null
                   : () async {
-                      if (captionController.text.trim().isEmpty &&
+                      if (story &&
+                          pickedImages.isEmpty &&
+                          pickedVideo == null) {
+                        updateDialog(
+                          () => errorMessage =
+                              'Tin cần ít nhất một ảnh hoặc video.',
+                        );
+                        return;
+                      }
+                      if (!story &&
+                          captionController.text.trim().isEmpty &&
                           pickedImages.isEmpty &&
                           pickedVideo == null) {
                         updateDialog(
@@ -4463,6 +4495,7 @@ class _HomePageState extends State<HomePage> {
                           'caption': caption,
                           'mediaUrls': mediaUrls,
                           'petIds': [?selectedPetId],
+                          'isStory': story,
                         });
                         if (!mounted || !dialogContext.mounted) return;
                         Navigator.pop(dialogContext);
@@ -4471,12 +4504,14 @@ class _HomePageState extends State<HomePage> {
                       } catch (error) {
                         updateDialog(() {
                           saving = false;
-                          errorMessage = 'Chưa đăng được bài: $error';
+                          errorMessage = story
+                              ? 'Chưa đăng được tin: $error'
+                              : 'Chưa đăng được bài: $error';
                         });
                       }
                     },
               icon: const Icon(Icons.send_rounded),
-              label: const Text('Chia sẻ'),
+              label: Text(story ? 'Đăng tin' : 'Chia sẻ'),
             ),
           ],
         ),
