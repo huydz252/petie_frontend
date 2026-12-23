@@ -119,6 +119,7 @@ class _HomePageState extends State<HomePage> {
   String? savedSosUserId;
   final Set<String> savedSosIds = {};
   String species = 'ALL';
+  Json? focusedPost;
   String? selectedPet;
   final Set<String> viewedStories = {};
   AppBloc get bloc => context.read<AppBloc>();
@@ -127,6 +128,7 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       tab = 0;
       species = 'ALL';
+      focusedPost = null;
     });
     bloc.add(LoadApp());
   }
@@ -861,13 +863,11 @@ class _HomePageState extends State<HomePage> {
     try {
       final post = await bloc.repository.postDetail(postId);
       if (!mounted) return;
-      if (inline) {
-        setState(() => tab = 0);
-      } else {
-        Navigator.pop(context);
-      }
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _openSelectedPost(post);
+      if (!inline) Navigator.pop(context);
+      setState(() {
+        tab = 0;
+        species = 'ALL';
+        focusedPost = post;
       });
     } catch (_) {
       if (!mounted) return;
@@ -949,9 +949,15 @@ class _HomePageState extends State<HomePage> {
 
   Widget _feed(AppState state) {
     final loadedPosts = state.list('posts');
+    final feedPosts = [
+      if (focusedPost != null &&
+          !loadedPosts.any((post) => post['id'] == focusedPost!['id']))
+        focusedPost!,
+      ...loadedPosts,
+    ];
     final totalPosts =
         (state.data['postsTotal'] as num?)?.toInt() ?? loadedPosts.length;
-    final posts = loadedPosts.where((post) {
+    final posts = feedPosts.where((post) {
       if (species == 'ALL') return true;
       if (species == 'LIKED') return post['liked'] == true;
       if (species == 'SAVED') return bloc.repository.isSaved(post['id']);
@@ -964,9 +970,19 @@ class _HomePageState extends State<HomePage> {
           ? types.any((type) => type != 'DOG' && type != 'CAT')
           : types.contains(species);
     }).toList();
+    if (focusedPost != null) {
+      final index = posts.indexWhere(
+        (post) => post['id'] == focusedPost!['id'],
+      );
+      if (index > 0) posts.insert(0, posts.removeAt(index));
+    }
     return RefreshIndicator(
-      onRefresh: () async => bloc.add(LoadApp()),
+      onRefresh: () async {
+        setState(() => focusedPost = null);
+        bloc.add(LoadApp());
+      },
       child: ListView(
+        key: ValueKey('feed-${focusedPost?['id'] ?? 'all'}'),
         padding: const EdgeInsets.fromLTRB(0, 8, 0, 100),
         children: [
           Padding(
