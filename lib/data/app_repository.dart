@@ -279,6 +279,38 @@ class AppRepository implements PetRepository {
   }
 
   @override
+  Future<void> repost(String id) async {
+    if (!demo) {
+      await api.dio.post('/posts/$id/repost');
+      return;
+    }
+    final original = (local['posts'] as List).firstWhere(
+      (post) => post['id'] == id,
+    );
+    (local['posts'] as List).insert(0, {
+      'id': _newDemoId(),
+      'authorId': 'me',
+      'reposterId': 'me',
+      'originalPostId': id,
+      'originalPost': {
+        'id': original['id'],
+        'caption': original['caption'],
+        'mediaUrls': original['mediaUrls'],
+        'author': original['author'],
+      },
+      'author': {'fullName': 'Bạn'},
+      'caption': null,
+      'mediaUrls': <String>[],
+      'likeCount': 0,
+      'commentCount': 0,
+      'comments': <Json>[],
+      'liked': false,
+      'createdAt': DateTime.now().toIso8601String(),
+    });
+    await _save();
+  }
+
+  @override
   Future<Json> load() async {
     if (demo) {
       await _syncMedicalReminders(List<Json>.from(local['medical'] ?? []));

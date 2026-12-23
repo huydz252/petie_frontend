@@ -16,6 +16,7 @@ abstract class PetRepository {
   Future<Json> toggleCommentLike(String postId, String commentId);
   bool isSaved(String id);
   Future<void> toggleSaved(String id);
+  Future<void> repost(String id);
   Future<void> updatePet(String id, Json data);
   Future<Json> rescueTag(String petId);
   Future<Json> setRescueTag(String petId, bool enabled);

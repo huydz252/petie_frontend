@@ -1336,214 +1336,242 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
-  Widget _post(Json p) => Card(
-    margin: const EdgeInsets.only(bottom: 12),
-    elevation: 0,
-    color: Theme.of(context).scaffoldBackgroundColor,
-    shape: const RoundedRectangleBorder(),
-    clipBehavior: Clip.antiAlias,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ListTile(
-          onTap: () => _openPostAuthor(p),
-          leading: Container(
-            padding: const EdgeInsets.all(2.5),
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                colors: [instaPurple, coral, instaOrange],
+  Widget _post(Json p) {
+    final original = p['originalPost'] is Map
+        ? Json.from(p['originalPost'] as Map)
+        : null;
+    final content = original == null
+        ? p
+        : <String, dynamic>{...p, ...original, 'id': original['id']};
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 0,
+      color: Theme.of(context).scaffoldBackgroundColor,
+      shape: const RoundedRectangleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ListTile(
+            onTap: () => _openPostAuthor(p),
+            leading: Container(
+              padding: const EdgeInsets.all(2.5),
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: [instaPurple, coral, instaOrange],
+                ),
               ),
-            ),
-            child: CircleAvatar(
-              radius: 19,
-              backgroundColor: const Color(0xFFFFF5F8),
-              backgroundImage:
-                  p['author']?['avatarUrl'] is String &&
-                      p['author']['avatarUrl'].toString().isNotEmpty
-                  ? NetworkImage(
-                      publicMediaUrl(p['author']['avatarUrl'].toString()),
-                    )
-                  : null,
-              child:
-                  p['author']?['avatarUrl'] is String &&
-                      p['author']['avatarUrl'].toString().isNotEmpty
-                  ? null
-                  : const Icon(Icons.pets, color: coral),
-            ),
-          ),
-          title: Text(
-            p['author']?['fullName'] ?? 'Bạn',
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          subtitle: const Text(
-            'Khoảnh khắc cùng bạn nhỏ',
-            style: TextStyle(fontSize: 12),
-          ),
-          trailing: IconButton(
-            tooltip: 'Tùy chọn bài viết',
-            onPressed: () => _postOptions(p),
-            icon: const Icon(Icons.more_horiz_rounded),
-          ),
-        ),
-        if ((p['mediaUrls'] as List? ?? []).isNotEmpty)
-          GestureDetector(
-            onTap: () {
-              final urls = (p['mediaUrls'] as List).cast<String>();
-              if (urls.any(isVideoMediaUrl)) {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => _MediaViewerPage(
-                      repository: bloc.repository,
-                      firstPost: p,
-                      initialVideoUrl: urls.firstWhere(isVideoMediaUrl),
-                      onComments: _comments,
-                    ),
-                  ),
-                );
-              }
-            },
-            child: _LovePhoto(
-              photo: _PostCarousel(
-                key: ValueKey('photos-${p['id']}'),
-                urls: (p['mediaUrls'] as List)
-                    .map((url) => url.toString())
-                    .toList(),
-                photoBuilder: (url) => isVideoMediaUrl(url)
-                    ? _PostVideo(
-                        url: url,
-                        onOpen: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => _MediaViewerPage(
-                              repository: bloc.repository,
-                              firstPost: p,
-                              initialVideoUrl: url,
-                              onComments: _comments,
-                            ),
-                          ),
-                        ),
+              child: CircleAvatar(
+                radius: 19,
+                backgroundColor: const Color(0xFFFFF5F8),
+                backgroundImage:
+                    p['author']?['avatarUrl'] is String &&
+                        p['author']['avatarUrl'].toString().isNotEmpty
+                    ? NetworkImage(
+                        publicMediaUrl(p['author']['avatarUrl'].toString()),
                       )
-                    : _photo(url, double.infinity),
+                    : null,
+                child:
+                    p['author']?['avatarUrl'] is String &&
+                        p['author']['avatarUrl'].toString().isNotEmpty
+                    ? null
+                    : const Icon(Icons.pets, color: coral),
               ),
-              onLove: () {
-                if (p['liked'] != true) {
-                  bloc.add(Mutate((r) => r.like(p['id'])));
+            ),
+            title: Text(
+              p['author']?['fullName'] ?? 'Bạn',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            subtitle: const Text(
+              'Khoảnh khắc cùng bạn nhỏ',
+              style: TextStyle(fontSize: 12),
+            ),
+            trailing: IconButton(
+              tooltip: 'Tùy chọn bài viết',
+              onPressed: () => _postOptions(p),
+              icon: const Icon(Icons.more_horiz_rounded),
+            ),
+          ),
+          if (original != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'Đã đăng lại bài của ${original['author']?['fullName'] ?? 'thành viên Petie'}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          if ((content['mediaUrls'] as List? ?? []).isNotEmpty)
+            GestureDetector(
+              onTap: () {
+                final urls = (content['mediaUrls'] as List).cast<String>();
+                if (urls.any(isVideoMediaUrl)) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => _MediaViewerPage(
+                        repository: bloc.repository,
+                        firstPost: content,
+                        initialVideoUrl: urls.firstWhere(isVideoMediaUrl),
+                        onComments: _comments,
+                      ),
+                    ),
+                  );
                 }
               },
-            ),
-          ),
-        if (p['sosDetails'] is Map)
-          _rescuePostCard(p, Map<String, dynamic>.from(p['sosDetails'] as Map)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: p['liked'] == true
-                    ? 'Bỏ thích bài viết'
-                    : 'Thích bài viết',
-                onPressed: () => bloc.add(Mutate((r) => r.like(p['id']))),
-                icon: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
-                  child: Icon(
-                    p['liked'] == true ? Icons.favorite : Icons.favorite_border,
-                    key: ValueKey(p['liked']),
-                    color: coral,
-                  ),
+              child: _LovePhoto(
+                photo: _PostCarousel(
+                  key: ValueKey('photos-${p['id']}'),
+                  urls: (content['mediaUrls'] as List)
+                      .map((url) => url.toString())
+                      .toList(),
+                  photoBuilder: (url) => isVideoMediaUrl(url)
+                      ? _PostVideo(
+                          url: url,
+                          onOpen: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => _MediaViewerPage(
+                                repository: bloc.repository,
+                                firstPost: content,
+                                initialVideoUrl: url,
+                                onComments: _comments,
+                              ),
+                            ),
+                          ),
+                        )
+                      : _photo(url, double.infinity),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Mở bình luận',
-                onPressed: () => _comments(p),
-                icon: const Icon(Icons.chat_bubble_outline),
-              ),
-              const Spacer(),
-              IconButton(
-                tooltip: bloc.repository.isSaved(p['id'])
-                    ? 'Bỏ lưu bài viết'
-                    : 'Lưu bài viết',
-                onPressed: () async {
-                  try {
-                    await bloc.repository.toggleSaved(p['id']);
-                    if (mounted) setState(() {});
-                  } catch (error) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(SnackBar(content: Text('$error')));
-                    }
+                onLove: () {
+                  if (p['liked'] != true) {
+                    bloc.add(Mutate((r) => r.like(p['id'])));
                   }
                 },
-                icon: Icon(
-                  bloc.repository.isSaved(p['id'])
-                      ? Icons.bookmark_rounded
-                      : Icons.bookmark_border_rounded,
+              ),
+            ),
+          if (p['sosDetails'] is Map)
+            _rescuePostCard(
+              p,
+              Map<String, dynamic>.from(p['sosDetails'] as Map),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: p['liked'] == true
+                      ? 'Bỏ thích bài viết'
+                      : 'Thích bài viết',
+                  onPressed: () => bloc.add(Mutate((r) => r.like(p['id']))),
+                  icon: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 250),
+                    child: Icon(
+                      p['liked'] == true
+                          ? Icons.favorite
+                          : Icons.favorite_border,
+                      key: ValueKey(p['liked']),
+                      color: coral,
+                    ),
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${p['likeCount'] ?? 0} lượt thích',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              if ((p['caption'] ?? '').toString().isNotEmpty) ...[
-                const SizedBox(height: 5),
-                Text(p['caption'], style: const TextStyle(height: 1.45)),
+                IconButton(
+                  tooltip: 'Mở bình luận',
+                  onPressed: () => _comments(p),
+                  icon: const Icon(Icons.chat_bubble_outline),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: bloc.repository.isSaved(p['id'])
+                      ? 'Bỏ lưu bài viết'
+                      : 'Lưu bài viết',
+                  onPressed: () async {
+                    try {
+                      await bloc.repository.toggleSaved(p['id']);
+                      if (mounted) setState(() {});
+                    } catch (error) {
+                      if (mounted) {
+                        ScaffoldMessenger.of(context)
+                            .showSnackBar(SnackBar(content: Text('$error')));
+                      }
+                    }
+                  },
+                  icon: Icon(
+                    bloc.repository.isSaved(p['id'])
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                  ),
+                ),
               ],
-              if ((p['comments'] as List? ?? const []).isNotEmpty) ...[
-                const SizedBox(height: 6),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${p['likeCount'] ?? 0} lượt thích',
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                if ((content['caption'] ?? '').toString().isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    content['caption'],
+                    style: const TextStyle(height: 1.45),
+                  ),
+                ],
+                if ((p['comments'] as List? ?? const []).isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () => _comments(p),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text:
+                                '${(p['comments'] as List).first['user']?['fullName'] ?? 'Bạn'}  ',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          TextSpan(
+                            text:
+                                '${(p['comments'] as List).first['content'] ?? ''}',
+                          ),
+                        ],
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 4),
                 InkWell(
                   borderRadius: BorderRadius.circular(6),
                   onTap: () => _comments(p),
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text:
-                              '${(p['comments'] as List).first['user']?['fullName'] ?? 'Bạn'}  ',
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        TextSpan(
-                          text:
-                              '${(p['comments'] as List).first['content'] ?? ''}',
-                        ),
-                      ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                    child: Text(
+                      (p['commentCount'] as num? ?? 0) > 0
+                          ? 'Xem tất cả ${p['commentCount']} bình luận'
+                          : 'Chưa có bình luận · Viết bình luận',
+                      style: const TextStyle(
+                        color: Color(0xFF777777),
+                        fontSize: 13,
+                      ),
                     ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],
-              const SizedBox(height: 4),
-              InkWell(
-                borderRadius: BorderRadius.circular(6),
-                onTap: () => _comments(p),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Text(
-                    (p['commentCount'] as num? ?? 0) > 0
-                        ? 'Xem tất cả ${p['commentCount']} bình luận'
-                        : 'Chưa có bình luận · Viết bình luận',
-                    style: const TextStyle(
-                      color: Color(0xFF777777),
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
+
   bool _isOwnPost(Json post) =>
       post['author']?['fullName'] == 'Bạn' ||
       post['authorId'] == bloc.repository.userId;
@@ -1557,6 +1585,27 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (!_isOwnPost(post))
+              ListTile(
+                leading: const Icon(Icons.repeat_rounded),
+                title: const Text('Đăng lại bài viết'),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  try {
+                    await bloc.repository.repost(post['id'].toString());
+                    await bloc.repository.load();
+                    if (mounted) setState(() {});
+                  } catch (error) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Chưa đăng lại được bài: $error'),
+                        ),
+                      );
+                    }
+                  }
+                },
+              ),
             if (!_isOwnPost(post))
               ListTile(
                 leading: const Icon(Icons.person_outline_rounded),
