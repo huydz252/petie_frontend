@@ -5566,6 +5566,20 @@ class _ChatPageState extends State<ChatPage> {
           width: size,
           height: size,
           fit: BoxFit.cover,
+          placeholder: (_, _) => SizedBox.square(
+            dimension: size,
+            child: const ColoredBox(
+              color: Color(0xFF302B30),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            ),
+          ),
+          errorWidget: (_, _, _) => SizedBox.square(
+            dimension: size,
+            child: const ColoredBox(
+              color: Color(0xFF302B30),
+              child: Icon(Icons.broken_image_outlined, color: Colors.white70),
+            ),
+          ),
         );
 }
 
