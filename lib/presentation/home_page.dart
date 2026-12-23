@@ -4280,7 +4280,7 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _createPost(List<Json> pets, {bool story = false}) {
+  Future<void> _createPost(List<Json> pets, {bool story = false}) async {
     if (story && pets.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -4353,8 +4353,7 @@ class _HomePageState extends State<HomePage> {
       }
     }
 
-    late final Future<void> dialogClosed;
-    dialogClosed = showDialog<void>(
+    final didPost = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, updateDialog) => AlertDialog(
@@ -4615,13 +4614,9 @@ class _HomePageState extends State<HomePage> {
                           'isStory': story,
                         });
                         if (!mounted || !dialogContext.mounted) return;
-                        Navigator.pop(dialogContext);
-                        await dialogClosed;
-                        await Future<void>.delayed(
-                          const Duration(milliseconds: 350),
-                        );
-                        if (mounted) bloc.add(LoadApp());
+                        Navigator.pop(dialogContext, true);
                       } catch (error) {
+                        if (!dialogContext.mounted) return;
                         updateDialog(() {
                           saving = false;
                           errorMessage = story
@@ -4637,10 +4632,11 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
     );
-    dialogClosed.whenComplete(() async {
-      await Future<void>.delayed(const Duration(milliseconds: 350));
-      captionController.dispose();
-    });
+    // Release the dialog's inherited widget dependencies before changing the
+    // feed beneath it. This also keeps the controller alive during its exit.
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    captionController.dispose();
+    if (didPost == true && mounted) bloc.add(LoadApp());
   }
 
   Widget _exploreView(AppState state) => ExplorePage(
@@ -5671,6 +5667,20 @@ class _PostVideoState extends State<_PostVideo> {
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: widget.onOpen,
+              ),
+            ),
+          if (widget.onOpen == null && widget.showControls)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () async {
+                  if (controller.value.isPlaying) {
+                    await controller.pause();
+                  } else {
+                    await controller.play();
+                  }
+                  if (mounted) setState(() {});
+                },
               ),
             ),
           if (widget.showControls && !controller.value.isPlaying)
