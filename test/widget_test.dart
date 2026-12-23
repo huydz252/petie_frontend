@@ -773,6 +773,10 @@ void main() {
     var data = await repo.load();
     final own = data['sos'][0];
     expect(own['authorId'], 'me');
+    final rescuePost = data['posts'][0];
+    expect(rescuePost['sosDetails']['id'], own['id']);
+    expect(rescuePost['caption'], contains('ĐANG TÌM MILO'));
+    expect(rescuePost['caption'], contains('Khu vực: Công viên'));
     expect(
       (await repo.sosDetail(own['id'].toString()))?['pet']['name'],
       'Milo',

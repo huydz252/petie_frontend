@@ -1434,6 +1434,8 @@ class _HomePageState extends State<HomePage> {
               },
             ),
           ),
+        if (p['sosDetails'] is Map)
+          _rescuePostCard(p, Map<String, dynamic>.from(p['sosDetails'] as Map)),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: Row(
@@ -1811,6 +1813,66 @@ class _HomePageState extends State<HomePage> {
         _empty('Thêm hồ sơ cho người bạn nhỏ đầu tiên.'),
     ],
   );
+
+  Widget _rescuePostCard(Json post, Json rescue) {
+    final pet = (post['taggedPets'] as List? ?? const [])
+        .map((tag) => tag is Map ? tag['pet'] : null)
+        .whereType<Map>()
+        .firstOrNull;
+    final found = rescue['status'] == 'FOUND';
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: found ? const Color(0xFFE8F5E9) : const Color(0xFFFFF0EC),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: found ? const Color(0xFF81C784) : const Color(0xFFFF7A59),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                found ? Icons.check_circle_outline : Icons.pets_rounded,
+                color: found
+                    ? const Color(0xFF388E3C)
+                    : const Color(0xFFC13584),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  found ? 'ĐÃ TÌM THẤY BÉ' : 'ĐANG TÌM ${pet?['name'] ?? 'BÉ'}',
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+              const Icon(Icons.campaign_outlined, color: Color(0xFFC13584)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text('Khu vực: ${rescue['lastSeenAddress'] ?? 'Chưa cập nhật'}'),
+          if ((rescue['rewardAmount'] as num? ?? 0) > 0)
+            Text('Hậu tạ: ${rescue['rewardAmount']} đ'),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.tonalIcon(
+              onPressed: () => _sosDetail({
+                ...rescue,
+                'pet': pet,
+                'authorId': post['authorId'] ?? post['author']?['id'],
+              }),
+              icon: const Icon(Icons.visibility_outlined),
+              label: Text(found ? 'Xem cập nhật SOS' : 'Mở tin tìm bé'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _health(AppState s) {
     final pets = s.list('pets');
     final id = selectedPet ?? (pets.isEmpty ? null : pets.first['id']);
@@ -4239,7 +4301,7 @@ class _HomePageState extends State<HomePage> {
         choices: {'petId': pets.map((pet) => pet['id'].toString()).toList()},
         labels: {for (final pet in pets) pet['id']: pet['name']},
         numeric: {'rewardAmount'},
-        intro: 'Nhập địa chỉ hoặc mốc dễ nhận biết để cộng đồng tìm bé. GPS chỉ hỗ trợ tìm báo cáo gần bạn; vị trí chính xác không hiển thị công khai.',
+        intro: 'Tin SOS sẽ đồng thời xuất hiện trên bảng tin để cộng đồng dễ thấy. Nhập địa chỉ hoặc mốc dễ nhận biết; vị trí GPS chính xác và số điện thoại không hiển thị công khai.',
       );
     } catch (error) {
       if (mounted) {

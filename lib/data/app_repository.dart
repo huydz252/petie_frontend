@@ -503,6 +503,38 @@ class AppRepository implements PetRepository {
       item['pet'] = (local['pets'] as List).firstWhere(
         (p) => p['id'] == data['petId'],
       );
+      final rescuePostId = _newDemoId();
+      item['postId'] = rescuePostId;
+      (local['posts'] as List).insert(0, {
+        'id': rescuePostId,
+        'authorId': 'me',
+        'author': {'fullName': 'Bạn'},
+        'caption': [
+          '🚨 ĐANG TÌM ${item['pet']['name'].toString().toUpperCase()}',
+          'Khu vực: ${data['lastSeenAddress']}',
+          if ((data['rewardAmount'] as num? ?? 0) > 0)
+            'Hậu tạ: ${data['rewardAmount']}đ',
+          'Nếu nhìn thấy bé, hãy báo qua mục SOS trên bài viết này.',
+        ].join('\n'),
+        'mediaUrls': [
+          if ((item['pet']['avatarUrl'] ?? '').toString().isNotEmpty)
+            item['pet']['avatarUrl'],
+        ],
+        'taggedPets': [
+          {'pet': item['pet']},
+        ],
+        'sosDetails': {
+          'id': item['id'],
+          'status': 'MISSING',
+          'lastSeenAddress': data['lastSeenAddress'],
+          'rewardAmount': data['rewardAmount'] ?? 0,
+          'reportedAt': item['reportedAt'] ?? item['createdAt'],
+        },
+        'likeCount': 0,
+        'commentCount': 0,
+        'comments': [],
+        'liked': false,
+      });
     }
     if (key == 'posts') {
       item['taggedPets'] = (data['petIds'] as List? ?? [])
