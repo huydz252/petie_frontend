@@ -254,8 +254,9 @@ class AppRepository implements PetRepository {
     final posts = List<Json>.from(local['posts'] ?? [])
         .where(
           (post) =>
-              post['author']?['id'] == targetId ||
-              (name != null && post['author']?['fullName'] == name),
+              post['isStory'] != true &&
+              (post['author']?['id'] == targetId ||
+                  (name != null && post['author']?['fullName'] == name)),
         )
         .toList();
     final pets = List<Json>.from(local['pets'] ?? [])

@@ -131,7 +131,22 @@ class _HomePageState extends State<HomePage> {
     bloc.add(LoadApp());
   }
 
-  void _openSelectedPost(Json post) {
+  Future<void> _openSelectedPost(Json post) async {
+    if (post['originalPostId'] != null) {
+      try {
+        post = await bloc.repository.postDetail(
+          post['originalPostId'].toString(),
+        );
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Không mở được bài viết gốc.')),
+          );
+        }
+        return;
+      }
+      if (!mounted) return;
+    }
     final videos = videoUrlsForPost(post);
     if (videos.isEmpty) {
       _comments(post);
@@ -729,6 +744,10 @@ class _HomePageState extends State<HomePage> {
       if (!inline) Navigator.pop(context);
       setState(() => tab = 3);
     },
+    onOpenPetHighlights: (pet) {
+      if (!inline) Navigator.pop(context);
+      _showPetStory(bloc.state, pet);
+    },
   );
 
   void _openActivity(AppState state) {
@@ -1143,6 +1162,8 @@ class _HomePageState extends State<HomePage> {
     final pageController = PageController();
     var activeStory = 0;
     var elapsedTicks = 0;
+    var frameTicks = 50;
+    final videoTicks = <int, int>{};
     var paused = false;
     BuildContext? storyContext;
     StateSetter? updateStory;
@@ -1155,7 +1176,7 @@ class _HomePageState extends State<HomePage> {
           update == null) {
         return;
       }
-      if (elapsedTicks >= 49) {
+      if (elapsedTicks >= frameTicks - 1) {
         elapsedTicks = 0;
         if (activeStory == frames.length - 1) {
           Navigator.pop(currentContext);
@@ -1200,6 +1221,7 @@ class _HomePageState extends State<HomePage> {
                         onPageChanged: (index) => setStoryState(() {
                           activeStory = index;
                           elapsedTicks = 0;
+                          frameTicks = videoTicks[index] ?? 50;
                         }),
                         itemBuilder: (_, index) {
                           final media =
@@ -1208,7 +1230,28 @@ class _HomePageState extends State<HomePage> {
                           return ColoredBox(
                             color: const Color(0xFF171317),
                             child: Center(
-                              child: _photo(media, double.infinity),
+                              child: media is String && isVideoMediaUrl(media)
+                                  ? _PostVideo(
+                                      key: ValueKey('story-$index-$media'),
+                                      url: media,
+                                      autoPlay: index == activeStory,
+                                      loop: false,
+                                      showControls: false,
+                                      onDurationReady: (duration) {
+                                        videoTicks[index] =
+                                            (duration.inMilliseconds / 100)
+                                                .ceil()
+                                                .clamp(10, 600);
+                                        if (index == activeStory &&
+                                            storyContext?.mounted == true) {
+                                          updateStory?.call(
+                                            () =>
+                                                frameTicks = videoTicks[index]!,
+                                          );
+                                        }
+                                      },
+                                    )
+                                  : _photo(media, double.infinity),
                             ),
                           );
                         },
@@ -1247,7 +1290,7 @@ class _HomePageState extends State<HomePage> {
                                     value: index < activeStory
                                         ? 1
                                         : index == activeStory
-                                        ? elapsedTicks / 50
+                                        ? elapsedTicks / frameTicks
                                         : 0,
                                     backgroundColor: Colors.white.withValues(
                                       alpha: .42,
@@ -1382,7 +1425,8 @@ class _HomePageState extends State<HomePage> {
                         bottom: 72,
                         child: Row(
                           children: [
-                            Expanded(
+                            SizedBox(
+                              width: 70,
                               child: GestureDetector(
                                 behavior: HitTestBehavior.translucent,
                                 onLongPressStart: (_) => paused = true,
@@ -1399,7 +1443,9 @@ class _HomePageState extends State<HomePage> {
                                 },
                               ),
                             ),
-                            Expanded(
+                            const Spacer(),
+                            SizedBox(
+                              width: 70,
                               child: GestureDetector(
                                 behavior: HitTestBehavior.translucent,
                                 onLongPressStart: (_) => paused = true,
@@ -4500,6 +4546,9 @@ class _HomePageState extends State<HomePage> {
                         if (!mounted || !dialogContext.mounted) return;
                         Navigator.pop(dialogContext);
                         await dialogClosed;
+                        await Future<void>.delayed(
+                          const Duration(milliseconds: 350),
+                        );
                         if (mounted) bloc.add(LoadApp());
                       } catch (error) {
                         updateDialog(() {
@@ -4517,7 +4566,10 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
     );
-    dialogClosed.whenComplete(captionController.dispose);
+    dialogClosed.whenComplete(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      captionController.dispose();
+    });
   }
 
   Widget _exploreView(AppState state) => ExplorePage(
@@ -5402,11 +5454,17 @@ class _PostVideo extends StatefulWidget {
   final String url;
   final bool autoPlay;
   final VoidCallback? onOpen;
+  final bool loop;
+  final bool showControls;
+  final ValueChanged<Duration>? onDurationReady;
   const _PostVideo({
     super.key,
     required this.url,
     this.autoPlay = false,
     this.onOpen,
+    this.loop = true,
+    this.showControls = true,
+    this.onDurationReady,
   });
 
   @override
@@ -5426,7 +5484,8 @@ class _PostVideoState extends State<_PostVideo> {
     controller
         .initialize()
         .then((_) async {
-          await controller.setLooping(true);
+          await controller.setLooping(widget.loop);
+          widget.onDurationReady?.call(controller.value.duration);
           if (widget.autoPlay) await controller.play();
           if (mounted) setState(() {});
         })
@@ -5477,31 +5536,32 @@ class _PostVideoState extends State<_PostVideo> {
                 onTap: widget.onOpen,
               ),
             ),
-          Center(
-            child: IconButton.filledTonal(
-              tooltip: controller.value.isPlaying
-                  ? 'Tạm dừng video'
-                  : 'Phát video',
-              iconSize: 38,
-              onPressed: () async {
-                if (widget.onOpen != null) {
-                  widget.onOpen!();
-                  return;
-                }
-                if (controller.value.isPlaying) {
-                  await controller.pause();
-                } else {
-                  await controller.play();
-                }
-                if (mounted) setState(() {});
-              },
-              icon: Icon(
-                controller.value.isPlaying
-                    ? Icons.pause_rounded
-                    : Icons.play_arrow_rounded,
+          if (widget.showControls && !controller.value.isPlaying)
+            Center(
+              child: IconButton.filledTonal(
+                tooltip: controller.value.isPlaying
+                    ? 'Tạm dừng video'
+                    : 'Phát video',
+                iconSize: 38,
+                onPressed: () async {
+                  if (widget.onOpen != null) {
+                    widget.onOpen!();
+                    return;
+                  }
+                  if (controller.value.isPlaying) {
+                    await controller.pause();
+                  } else {
+                    await controller.play();
+                  }
+                  if (mounted) setState(() {});
+                },
+                icon: Icon(
+                  controller.value.isPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
+                ),
               ),
             ),
-          ),
         ],
         if (widget.onOpen != null)
           Positioned(

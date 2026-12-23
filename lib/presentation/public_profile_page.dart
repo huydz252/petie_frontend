@@ -23,6 +23,7 @@ class PublicProfilePage extends StatefulWidget {
 }
 
 class _PublicProfilePageState extends State<PublicProfilePage> {
+  int selectedTab = 0;
   late Future<Json> profile;
   late Future<Json> following;
   Json? followState;
@@ -68,6 +69,20 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
         }
         final user = snapshot.data!;
         final posts = List<Json>.from(user['posts'] ?? []);
+        final visiblePosts = switch (selectedTab) {
+          0 => posts.where((post) => post['originalPostId'] == null).toList(),
+          1 =>
+            posts
+                .where(
+                  (post) =>
+                      post['originalPostId'] == null &&
+                      (post['mediaUrls'] as List? ?? const []).any(
+                        (url) => isVideoMediaUrl(url.toString()),
+                      ),
+                )
+                .toList(),
+          _ => posts.where((post) => post['originalPostId'] != null).toList(),
+        };
         final pets = List<Json>.from(user['pets'] ?? []);
         final avatar = user['avatarUrl']?.toString() ?? '';
         return Center(
@@ -286,12 +301,29 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                   }),
                 ],
                 const SizedBox(height: 26),
-                const Text(
-                  'Bài viết',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                Row(
+                  children: [
+                    for (final (index, icon, title) in [
+                      (0, Icons.grid_on_rounded, 'Bài viết'),
+                      (1, Icons.play_circle_outline_rounded, 'Video'),
+                      (2, Icons.repeat_rounded, 'Đăng lại'),
+                    ])
+                      Expanded(
+                        child: IconButton(
+                          tooltip: title,
+                          onPressed: () => setState(() => selectedTab = index),
+                          icon: Icon(
+                            icon,
+                            color: selectedTab == index
+                                ? Theme.of(context).colorScheme.primary
+                                : null,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 10),
-                if (posts.isEmpty)
+                if (visiblePosts.isEmpty)
                   const Text('Chưa có bài viết.')
                 else
                   GridView.builder(
@@ -303,10 +335,13 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                           mainAxisSpacing: 3,
                           crossAxisSpacing: 3,
                         ),
-                    itemCount: posts.length,
+                    itemCount: visiblePosts.length,
                     itemBuilder: (context, index) {
-                      final post = posts[index];
-                      final media = (post['mediaUrls'] as List? ?? [])
+                      final post = visiblePosts[index];
+                      final content = post['originalPost'] is Map
+                          ? post['originalPost'] as Map
+                          : post;
+                      final media = (content['mediaUrls'] as List? ?? [])
                           .firstOrNull
                           ?.toString();
                       return InkWell(
@@ -320,7 +355,15 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                                   'authorId': widget.userId,
                                 });
                               },
-                        child: media == null || media.isEmpty
+                        child: media != null && isVideoMediaUrl(media)
+                            ? const ColoredBox(
+                                color: Color(0xFF282428),
+                                child: Icon(
+                                  Icons.play_circle_fill_rounded,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : media == null || media.isEmpty
                             ? const ColoredBox(
                                 color: Color(0xFFFFE9DF),
                                 child: Icon(Icons.pets),

@@ -22,6 +22,7 @@ class ProfilePage extends StatelessWidget {
   final VoidCallback onOpenPets;
   final VoidCallback onOpenSos;
   final VoidCallback onOpenHealth;
+  final ValueChanged<Map<String, dynamic>> onOpenPetHighlights;
 
   const ProfilePage({
     super.key,
@@ -36,6 +37,7 @@ class ProfilePage extends StatelessWidget {
     required this.onOpenPets,
     required this.onOpenSos,
     required this.onOpenHealth,
+    required this.onOpenPetHighlights,
   });
 
   @override
@@ -282,6 +284,62 @@ class ProfilePage extends StatelessWidget {
                     },
                   ),
                 ),
+              if (pets.any(
+                (pet) =>
+                    (pet['highlightPostIds'] as List? ?? const []).isNotEmpty,
+              )) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Tin nổi bật',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 94,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: pets
+                        .where(
+                          (pet) =>
+                              (pet['highlightPostIds'] as List? ?? const [])
+                                  .isNotEmpty,
+                        )
+                        .length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 12),
+                    itemBuilder: (_, index) {
+                      final pet = pets
+                          .where(
+                            (pet) =>
+                                (pet['highlightPostIds'] as List? ?? const [])
+                                    .isNotEmpty,
+                          )
+                          .elementAt(index);
+                      return InkWell(
+                        onTap: () => onOpenPetHighlights(pet),
+                        child: SizedBox(
+                          width: 78,
+                          child: Column(
+                            children: [
+                              CircleAvatar(
+                                radius: 30,
+                                child: ClipOval(
+                                  child: _photo(pet['avatarUrl'], 60),
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                pet['name']?.toString() ?? 'Petie',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
               const SizedBox(height: 20),
               Divider(
                 color: isDark
@@ -435,18 +493,30 @@ class _ProfileGalleryState extends State<_ProfileGallery> {
   int selectedTab = 0;
 
   bool _hasVideo(Map<String, dynamic> post) =>
-      (post['mediaUrls'] as List? ?? []).any(
+      (_displayPost(post)['mediaUrls'] as List? ?? []).any(
         (url) =>
             url.toString().startsWith('data:video/') ||
             Uri.tryParse(url.toString())?.path.toLowerCase().endsWith('.mp4') ==
                 true,
       );
 
+  Map<String, dynamic> _displayPost(Map<String, dynamic> post) =>
+      post['originalPost'] is Map
+      ? Map<String, dynamic>.from(post['originalPost'] as Map)
+      : post;
+
   @override
   Widget build(BuildContext context) {
-    final posts = selectedTab == 0
-        ? widget.posts
-        : widget.posts.where(_hasVideo).toList();
+    final posts = switch (selectedTab) {
+      0 =>
+        widget.posts.where((post) => post['originalPostId'] == null).toList(),
+      1 =>
+        widget.posts
+            .where((post) => post['originalPostId'] == null && _hasVideo(post))
+            .toList(),
+      _ =>
+        widget.posts.where((post) => post['originalPostId'] != null).toList(),
+    };
     final color = Theme.of(context).colorScheme.primary;
     return Column(
       children: [
@@ -455,6 +525,7 @@ class _ProfileGalleryState extends State<_ProfileGallery> {
             for (final (index, icon, label) in [
               (0, Icons.grid_on_rounded, 'Bài viết'),
               (1, Icons.play_circle_outline_rounded, 'Video'),
+              (2, Icons.repeat_rounded, 'Đăng lại'),
             ])
               Expanded(
                 child: InkWell(
@@ -481,9 +552,15 @@ class _ProfileGalleryState extends State<_ProfileGallery> {
         ),
         const SizedBox(height: 12),
         if (posts.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 36),
-            child: Text('Bạn chưa đăng video.'),
+            child: Text(
+              selectedTab == 2
+                  ? 'Chưa có bài đăng lại.'
+                  : selectedTab == 1
+                  ? 'Bạn chưa đăng video.'
+                  : 'Chưa có bài viết.',
+            ),
           )
         else
           GridView.builder(
@@ -497,13 +574,20 @@ class _ProfileGalleryState extends State<_ProfileGallery> {
             itemCount: posts.length,
             itemBuilder: (_, index) {
               final post = posts[index];
-              final media = (post['mediaUrls'] as List? ?? []).firstOrNull;
+              final media =
+                  (_displayPost(post)['mediaUrls'] as List? ?? []).firstOrNull;
               return GestureDetector(
                 onTap: () => widget.onPostSelected(post),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
                     widget.photoBuilder(media, double.infinity),
+                    if (post['originalPostId'] != null)
+                      const Positioned(
+                        left: 7,
+                        top: 7,
+                        child: Icon(Icons.repeat_rounded, color: Colors.white),
+                      ),
                     if (_hasVideo(post))
                       const Positioned(
                         right: 7,
