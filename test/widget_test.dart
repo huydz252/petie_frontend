@@ -155,6 +155,26 @@ void main() {
     await tester.tap(find.text('Milo').last);
     expect(openedPet?['id'], 'milo');
   });
+  testWidgets('posting closes composer cleanly before refreshing feed', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(PetieApp(prefs: prefs, demoMode: true));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byTooltip('Tạo bài viết'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byType(TextFormField).first, 'Bé đi dạo');
+    await tester.tap(find.text('Chia sẻ').last);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.takeException(), isNull);
+    expect(find.text('Bé đi dạo'), findsOneWidget);
+  });
   test('video viewer only uses video media from a mixed post', () {
     expect(
       videoUrlsForPost({
