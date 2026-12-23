@@ -1154,10 +1154,12 @@ class AppRepository implements PetRepository {
     String roomId,
     String content, {
     String? mediaUrl,
+    String? postId,
   }) async {
     if (!demo) {
       final data = <String, String>{'content': content};
       if (mediaUrl != null) data['mediaUrl'] = mediaUrl;
+      if (postId != null) data['postId'] = postId;
       await api.dio.post('/chat/rooms/$roomId/messages', data: data);
       return;
     }
@@ -1169,6 +1171,10 @@ class AppRepository implements PetRepository {
       'createdAt': DateTime.now().toIso8601String(),
     };
     if (mediaUrl != null) message['mediaUrl'] = mediaUrl;
+    if (postId != null) {
+      message['postId'] = postId;
+      message['post'] = await postDetail(postId);
+    }
     (local['messages'][roomId] as List).add(message);
     await _save();
     _events.add({'type': 'message'});

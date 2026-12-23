@@ -781,8 +781,11 @@ class _HomePageState extends State<HomePage> {
             Navigator.pushReplacement(
               context,
               MaterialPageRoute(
-                builder: (_) =>
-                    ChatPage(repository: bloc.repository, room: room),
+                builder: (_) => ChatPage(
+                  repository: bloc.repository,
+                  room: room,
+                  onOpenPost: (id) => _openPostNotification(id, inline: false),
+                ),
               ),
             );
           }
@@ -839,7 +842,11 @@ class _HomePageState extends State<HomePage> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => ChatPage(repository: bloc.repository, room: room),
+            builder: (_) => ChatPage(
+              repository: bloc.repository,
+              room: room,
+              onOpenPost: (id) => _openPostNotification(id, inline: false),
+            ),
           ),
         );
       }
@@ -1627,6 +1634,11 @@ class _HomePageState extends State<HomePage> {
                   onPressed: () => _comments(p),
                   icon: const Icon(Icons.chat_bubble_outline),
                 ),
+                IconButton(
+                  tooltip: 'Chia sẻ bài viết qua tin nhắn',
+                  onPressed: () => _sharePostToChat(p),
+                  icon: const Icon(Icons.send_outlined),
+                ),
                 const Spacer(),
                 IconButton(
                   tooltip: bloc.repository.isSaved(p['id'])
@@ -1720,6 +1732,60 @@ class _HomePageState extends State<HomePage> {
   bool _isOwnPost(Json post) =>
       post['author']?['fullName'] == 'Bạn' ||
       post['authorId'] == bloc.repository.userId;
+
+  void _sharePostToChat(Json post) {
+    final rooms = bloc.state.list('rooms');
+    if (rooms.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Hãy bắt đầu một cuộc trò chuyện trước khi chia sẻ bài viết.',
+          ),
+        ),
+      );
+      return;
+    }
+    final postId = (post['originalPostId'] ?? post['id']).toString();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Gửi bài viết cho')),
+            for (final room in rooms)
+              ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.person_rounded)),
+                title: Text(room['name']?.toString() ?? 'Cuộc trò chuyện'),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  try {
+                    await bloc.repository.sendMessage(
+                      room['id'].toString(),
+                      '',
+                      postId: postId,
+                    );
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Đã gửi bài viết.')),
+                    );
+                  } catch (error) {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Chưa gửi được bài viết: $error'),
+                        ),
+                      );
+                    }
+                  }
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   void _postOptions(Json post) => showModalBottomSheet(
     context: context,
@@ -3106,6 +3172,7 @@ class _HomePageState extends State<HomePage> {
                     key: ValueKey(active['id']),
                     repository: bloc.repository,
                     room: active,
+                    onOpenPost: (id) => _openPostNotification(id, inline: true),
                   ),
           ),
         ],
@@ -3264,7 +3331,11 @@ class _HomePageState extends State<HomePage> {
   void _chat(Json room) => Navigator.push(
     context,
     MaterialPageRoute(
-      builder: (_) => ChatPage(repository: bloc.repository, room: room),
+      builder: (_) => ChatPage(
+        repository: bloc.repository,
+        room: room,
+        onOpenPost: (id) => _openPostNotification(id, inline: false),
+      ),
     ),
   );
   Widget _empty(String text) {
@@ -4976,7 +5047,13 @@ class _HomePageState extends State<HomePage> {
 class ChatPage extends StatefulWidget {
   final PetRepository repository;
   final Json room;
-  const ChatPage({super.key, required this.repository, required this.room});
+  final ValueChanged<String>? onOpenPost;
+  const ChatPage({
+    super.key,
+    required this.repository,
+    required this.room,
+    this.onOpenPost,
+  });
   @override
   State<ChatPage> createState() => _ChatPageState();
 }
@@ -5223,6 +5300,66 @@ class _ChatPageState extends State<ChatPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (m['postId'] != null)
+                            InkWell(
+                              onTap: widget.onOpenPost == null
+                                  ? null
+                                  : () => widget.onOpenPost!(
+                                      m['postId'].toString(),
+                                    ),
+                              child: Builder(
+                                builder: (context) {
+                                  final post = m['post'] as Map?;
+                                  final media =
+                                      (post?['mediaUrls'] as List? ?? const [])
+                                          .firstOrNull
+                                          ?.toString();
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      if (media != null)
+                                        ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                          child: SizedBox(
+                                            width: 250,
+                                            height: 130,
+                                            child: isVideoMediaUrl(media)
+                                                ? const ColoredBox(
+                                                    color: Colors.black,
+                                                    child: Icon(
+                                                      Icons
+                                                          .play_circle_fill_rounded,
+                                                      color: Colors.white,
+                                                      size: 40,
+                                                    ),
+                                                  )
+                                                : _chatPhoto(media, size: 250),
+                                          ),
+                                        ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        post?['author']?['fullName']
+                                                ?.toString() ??
+                                            'Bài viết đã chia sẻ',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      Text(
+                                        post?['caption']?.toString() ??
+                                            'Chạm để xem bài viết',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const Text('Xem bài viết →'),
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
                           if (m['mediaUrl'] != null) ...[
                             ClipRRect(
                               borderRadius: BorderRadius.circular(13),

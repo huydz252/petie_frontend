@@ -50,7 +50,12 @@ abstract class PetRepository {
   Future<void> markRoomRead(String roomId);
   Future<void> markNotificationRead(String id);
   Future<Json> notificationPage({String? cursor, int limit = 50});
-  Future<void> sendMessage(String roomId, String content, {String? mediaUrl});
+  Future<void> sendMessage(
+    String roomId,
+    String content, {
+    String? mediaUrl,
+    String? postId,
+  });
   Stream<Json> get events;
   bool get demo;
   String? get userId;

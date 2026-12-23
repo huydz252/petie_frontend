@@ -341,6 +341,16 @@ void main() {
     final restored = AppRepository(prefs);
     expect((await restored.load())['rooms'][0]['unreadCount'], 0);
   });
+  test('shared post in demo chat keeps a tappable post reference', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    await repo.sendMessage('r1', '', postId: 'p1');
+    final page = await AppRepository(prefs).messagePage('r1');
+    final shared = (page['items'] as List).first;
+    expect(shared['postId'], 'p1');
+    expect(shared['post']['id'], 'p1');
+  });
   test('chat history pages keep the newest message first', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
