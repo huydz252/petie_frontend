@@ -1185,7 +1185,9 @@ class _HomePageState extends State<HomePage> {
     final pageController = PageController();
     var activeStory = 0;
     var elapsedTicks = 0;
-    var frameTicks = 50;
+    bool frameIsVideo(int index) =>
+        isVideoMediaUrl((frames[index]['mediaUrls'] as List).first.toString());
+    var frameTicks = frameIsVideo(0) ? 150 : 50;
     final videoTicks = <int, int>{};
     var paused = false;
     var highlightsChanged = false;
@@ -1245,7 +1247,9 @@ class _HomePageState extends State<HomePage> {
                         onPageChanged: (index) => setStoryState(() {
                           activeStory = index;
                           elapsedTicks = 0;
-                          frameTicks = videoTicks[index] ?? 50;
+                          frameTicks =
+                              videoTicks[index] ??
+                              (frameIsVideo(index) ? 150 : 50);
                         }),
                         itemBuilder: (_, index) {
                           final media =
@@ -1268,10 +1272,10 @@ class _HomePageState extends State<HomePage> {
                                                 .clamp(10, 600);
                                         if (index == activeStory &&
                                             storyContext?.mounted == true) {
-                                          updateStory?.call(
-                                            () =>
-                                                frameTicks = videoTicks[index]!,
-                                          );
+                                          updateStory?.call(() {
+                                            elapsedTicks = 0;
+                                            frameTicks = videoTicks[index]!;
+                                          });
                                         }
                                       },
                                     )
@@ -1826,8 +1830,7 @@ class _HomePageState extends State<HomePage> {
                   Navigator.pop(sheetContext);
                   try {
                     await bloc.repository.repost(post['id'].toString());
-                    await bloc.repository.load();
-                    if (mounted) setState(() {});
+                    if (mounted) bloc.add(LoadApp());
                   } catch (error) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
