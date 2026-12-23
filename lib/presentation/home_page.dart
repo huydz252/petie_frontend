@@ -1779,7 +1779,7 @@ class _HomePageState extends State<HomePage> {
                     children: [
                       TextButton(
                         onPressed: () => _editPet(p),
-                        child: const Text('Cập nhật cân nặng'),
+                        child: const Text('Chỉnh sửa hồ sơ bé'),
                       ),
                       TextButton.icon(
                         onPressed: () => Navigator.push(
@@ -3819,14 +3819,34 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _editPet(Json p) => _form(
-    'Cập nhật ${p['name']}',
-    {'weightKg': 'Cân nặng (kg)'},
+    'Chỉnh sửa ${p['name']}',
+    {
+      'name': 'Tên thú cưng',
+      'breed': 'Giống',
+      'avatarUrl': 'Ảnh đại diện (https://)',
+      'bio': 'Giới thiệu',
+      'birthday': 'Ngày sinh (YYYY-MM-DD)',
+      'weightKg': 'Cân nặng (kg)',
+    },
     (v) => bloc.add(
       Mutate(
-        (r) => r.updatePet(p['id'], {'weightKg': double.parse(v['weightKg'])}),
+        (r) => r.updatePet(p['id'], {
+          ...v,
+          if ((v['weightKg'] as String?)?.isNotEmpty ?? false)
+            'weightKg': double.parse(v['weightKg']),
+        }),
       ),
     ),
+    optional: {'breed', 'avatarUrl', 'bio', 'birthday', 'weightKg'},
     numeric: {'weightKg'},
+    initial: {
+      'name': p['name'] ?? '',
+      'breed': p['breed'] ?? '',
+      'avatarUrl': p['avatarUrl'] ?? '',
+      'bio': p['bio'] ?? '',
+      'birthday': p['birthday'] ?? '',
+      'weightKg': p['weightKg']?.toString() ?? '',
+    },
   );
 
   void _create(AppState s) {

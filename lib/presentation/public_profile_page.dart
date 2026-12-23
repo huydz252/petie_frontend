@@ -170,15 +170,70 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final pet in pets)
-                        Chip(
-                          label: Text(pet['name']?.toString() ?? 'Thú cưng'),
+                  ...pets.map((pet) {
+                    final photo = pet['avatarUrl']?.toString() ?? '';
+                    final bio = pet['bio']?.toString() ?? '';
+                    final breed = pet['breed']?.toString() ?? '';
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            CircleAvatar(
+                              radius: 32,
+                              backgroundImage: photo.isEmpty
+                                  ? null
+                                  : NetworkImage(publicMediaUrl(photo)),
+                              child: photo.isEmpty
+                                  ? const Icon(Icons.pets_rounded, size: 28)
+                                  : null,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          pet['name']?.toString() ?? 'Thú cưng',
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                      if (pet['isMissing'] == true)
+                                        const Chip(
+                                          avatar: Icon(Icons.search, size: 16),
+                                          label: Text('Đang tìm'),
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                    ],
+                                  ),
+                                  Text(
+                                    [
+                                          pet['species']?.toString() ?? '',
+                                          if (breed.isNotEmpty) breed,
+                                        ]
+                                        .where((value) => value.isNotEmpty)
+                                        .join(' · '),
+                                  ),
+                                  if (bio.isNotEmpty) ...[
+                                    const SizedBox(height: 5),
+                                    Text(bio),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                    ],
-                  ),
+                      ),
+                    );
+                  }),
                 ],
                 const SizedBox(height: 26),
                 const Text(
