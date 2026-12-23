@@ -174,6 +174,7 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                     final photo = pet['avatarUrl']?.toString() ?? '';
                     final bio = pet['bio']?.toString() ?? '';
                     final breed = pet['breed']?.toString() ?? '';
+                    final highlights = List<Json>.from(pet['highlights'] ?? []);
                     return Card(
                       margin: const EdgeInsets.only(bottom: 10),
                       child: Padding(
@@ -225,6 +226,55 @@ class _PublicProfilePageState extends State<PublicProfilePage> {
                                   if (bio.isNotEmpty) ...[
                                     const SizedBox(height: 5),
                                     Text(bio),
+                                  ],
+                                  if (highlights.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    const Text(
+                                      'Tin nổi bật',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    SizedBox(
+                                      height: 70,
+                                      child: ListView.separated(
+                                        scrollDirection: Axis.horizontal,
+                                        itemCount: highlights.length,
+                                        separatorBuilder: (_, _) =>
+                                            const SizedBox(width: 8),
+                                        itemBuilder: (context, index) {
+                                          final post = highlights[index];
+                                          final media =
+                                              (post['mediaUrls'] as List? ??
+                                                      const [])
+                                                  .firstOrNull
+                                                  ?.toString() ??
+                                              '';
+                                          return InkWell(
+                                            onTap: widget.onPostSelected == null
+                                                ? null
+                                                : () {
+                                                    Navigator.pop(context);
+                                                    widget.onPostSelected!(
+                                                      post,
+                                                    );
+                                                  },
+                                            child: CircleAvatar(
+                                              radius: 32,
+                                              backgroundImage: media.isEmpty
+                                                  ? null
+                                                  : NetworkImage(
+                                                      publicMediaUrl(media),
+                                                    ),
+                                              child: media.isEmpty
+                                                  ? const Icon(Icons.pets)
+                                                  : null,
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ),
                                   ],
                                 ],
                               ),

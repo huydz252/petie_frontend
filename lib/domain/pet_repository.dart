@@ -18,6 +18,7 @@ abstract class PetRepository {
   Future<void> toggleSaved(String id);
   Future<void> repost(String id);
   Future<void> updatePet(String id, Json data);
+  Future<List<Json>> storyArchive(String petId);
   Future<Json> rescueTag(String petId);
   Future<Json> setRescueTag(String petId, bool enabled);
   Future<Json> rotateRescueTag(String petId);

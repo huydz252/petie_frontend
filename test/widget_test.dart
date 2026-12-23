@@ -67,6 +67,31 @@ void main() {
       containsPair('breed', 'Golden Retriever'),
     );
   });
+  test(
+    'an older pet story can be highlighted and shown on its public profile',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final repo = AppRepository(prefs);
+      repo.local['posts'] = [
+        {
+          'id': 'old-story',
+          'caption': 'Milo ở công viên',
+          'mediaUrls': ['https://petie.example/milo.jpg'],
+          'taggedPets': [
+            {'petId': 'milo'},
+          ],
+        },
+      ];
+      expect((await repo.storyArchive('milo')).single['id'], 'old-story');
+      await repo.updatePet('milo', {
+        'highlightPostIds': ['old-story'],
+      });
+      final profile = await AppRepository(prefs).publicProfile('demo:Mai Anh');
+      final pet = (profile['pets'] as List).single;
+      expect((pet['highlights'] as List).single['id'], 'old-story');
+    },
+  );
   test('video viewer only uses video media from a mixed post', () {
     expect(
       videoUrlsForPost({

@@ -1000,8 +1000,10 @@ class _HomePageState extends State<HomePage> {
   bool _hasActivePetStory(AppState state, Json pet) {
     final petId = pet['id']?.toString();
     final now = DateTime.now();
-    return petId != null &&
-        _storyPosts(state).any((post) => isPetStoryActive(post, petId, now));
+    return (pet['highlightPostIds'] as List? ?? const []).isNotEmpty ||
+        (petId != null &&
+            _storyPosts(state)
+                .any((post) => isPetStoryActive(post, petId, now)));
   }
 
   List<Json> _storyPosts(AppState state) => state.data.containsKey('storyPosts')
@@ -1063,13 +1065,27 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
-  void _showPetStory(AppState state, Json pet) {
+  Future<void> _showPetStory(AppState state, Json pet) async {
     final petId = pet['id']?.toString();
     final petName = pet['name']?.toString() ?? 'Bạn nhỏ';
     final now = DateTime.now();
+    final archivedIds = (pet['highlightPostIds'] as List? ?? const [])
+        .map((id) => id.toString())
+        .toSet();
     final stories = _storyPosts(state).where((post) {
-      return petId != null && isPetStoryActive(post, petId, now);
+      return petId != null &&
+          (isPetStoryActive(post, petId, now) ||
+              archivedIds.contains(post['id']?.toString()));
     }).toList();
+    final loadedIds = stories.map((post) => post['id']?.toString()).toSet();
+    for (final id in archivedIds.difference(loadedIds)) {
+      try {
+        stories.add(await bloc.repository.postDetail(id));
+      } catch (_) {
+        // The owner may have deleted an older highlighted post.
+      }
+    }
+    if (!mounted) return;
     final List<Json> frames = [];
     for (final story in stories) {
       final mediaUrls = (story['mediaUrls'] as List? ?? const []).toList();
@@ -1258,10 +1274,62 @@ class _HomePageState extends State<HomePage> {
                       Positioned(
                         top: 25,
                         right: 8,
-                        child: IconButton(
-                          tooltip: 'Đóng tin',
-                          onPressed: () => Navigator.pop(dialogContext),
-                          icon: const Icon(Icons.close, color: Colors.white),
+                        child: Row(
+                          children: [
+                            if (petId != null)
+                              IconButton(
+                                tooltip:
+                                    (pet['highlightPostIds'] as List? ??
+                                            const [])
+                                        .contains(frames[activeStory]['id'])
+                                    ? 'Gỡ khỏi Tin nổi bật'
+                                    : 'Lưu vào Tin nổi bật',
+                                onPressed: () async {
+                                  final ids =
+                                      (pet['highlightPostIds'] as List? ?? [])
+                                          .map((id) => id.toString())
+                                          .toSet();
+                                  final postId = frames[activeStory]['id']
+                                      .toString();
+                                  if (!ids.remove(postId)) ids.add(postId);
+                                  try {
+                                    await bloc.repository.updatePet(petId, {
+                                      'highlightPostIds': ids.toList(),
+                                    });
+                                    pet['highlightPostIds'] = ids.toList();
+                                    updateStory?.call(() {});
+                                    if (mounted) setState(() {});
+                                  } catch (error) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Không lưu được Tin nổi bật: $error',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                                icon: Icon(
+                                  (pet['highlightPostIds'] as List? ?? const [])
+                                          .contains(frames[activeStory]['id'])
+                                      ? Icons.star
+                                      : Icons.star_border,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            IconButton(
+                              tooltip: 'Đóng tin',
+                              onPressed: () => Navigator.pop(dialogContext),
+                              icon: const Icon(
+                                Icons.close,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       Positioned(
@@ -1826,6 +1894,11 @@ class _HomePageState extends State<HomePage> {
                   OverflowBar(
                     alignment: MainAxisAlignment.end,
                     children: [
+                      TextButton.icon(
+                        onPressed: () => _showStoryArchive(p),
+                        icon: const Icon(Icons.auto_awesome_outlined),
+                        label: const Text('Kho tin · Tin nổi bật'),
+                      ),
                       TextButton(
                         onPressed: () => _editPet(p),
                         child: const Text('Chỉnh sửa hồ sơ bé'),
@@ -3865,6 +3938,92 @@ class _HomePageState extends State<HomePage> {
         commentsScrollController.dispose();
       });
     }
+  }
+
+  void _showStoryArchive(Json pet) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * .7,
+          child: FutureBuilder<List<Json>>(
+            future: bloc.repository.storyArchive(pet['id'].toString()),
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return const Center(child: Text('Không tải được kho tin.'));
+              }
+              if (!snapshot.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final stories = snapshot.data!;
+              return StatefulBuilder(
+                builder: (context, updateSheet) => ListView(
+                  children: [
+                    const ListTile(title: Text('Kho tin · Tin nổi bật')),
+                    if (stories.isEmpty)
+                      const ListTile(title: Text('Chưa có tin gắn với bé.')),
+                    for (final story in stories)
+                      ListTile(
+                        leading: CircleAvatar(
+                          child: ClipOval(
+                            child: _photo(
+                              (story['mediaUrls'] as List).first,
+                              44,
+                            ),
+                          ),
+                        ),
+                        title: Text(
+                          story['caption']?.toString().isNotEmpty == true
+                              ? story['caption'].toString()
+                              : 'Khoảnh khắc của ${pet['name']}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(story['createdAt']?.toString() ?? ''),
+                        trailing: Icon(
+                          (pet['highlightPostIds'] as List? ?? const [])
+                                  .contains(story['id'])
+                              ? Icons.star
+                              : Icons.star_border,
+                        ),
+                        onTap: () async {
+                          final ids =
+                              (pet['highlightPostIds'] as List? ?? const [])
+                                  .map((id) => id.toString())
+                                  .toSet();
+                          final id = story['id'].toString();
+                          if (!ids.remove(id)) ids.add(id);
+                          try {
+                            await bloc.repository.updatePet(
+                              pet['id'].toString(),
+                              {'highlightPostIds': ids.toList()},
+                            );
+                            pet['highlightPostIds'] = ids.toList();
+                            if (context.mounted) updateSheet(() {});
+                            if (mounted) setState(() {});
+                          } catch (error) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    'Không lưu được Tin nổi bật: $error',
+                                  ),
+                                ),
+                              );
+                            }
+                          }
+                        },
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
   }
 
   void _editPet(Json p) => _form(

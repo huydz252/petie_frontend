@@ -231,6 +231,23 @@ class AppRepository implements PetRepository {
       ]);
       profile['posts'] = List<Json>.from(pages[0].data['items'] ?? []);
       profile['pets'] = List<Json>.from(pages[1].data['items'] ?? []);
+      for (final pet in profile['pets'] as List<Json>) {
+        final ids = (pet['highlightPostIds'] as List? ?? const [])
+            .map((id) => id.toString())
+            .toList();
+        final highlights = await Future.wait(
+          ids.map((id) async {
+            try {
+              return Json.from((await api.dio.get('/posts/$id')).data);
+            } catch (_) {
+              return <String, dynamic>{};
+            }
+          }),
+        );
+        pet['highlights'] = highlights
+            .where((post) => post.isNotEmpty)
+            .toList();
+      }
       return profile;
     }
     final name = targetId.startsWith('demo:') ? targetId.substring(5) : null;
@@ -248,6 +265,12 @@ class AppRepository implements PetRepository {
               (name != null && pet['ownerName'] == name),
         )
         .toList();
+    for (final pet in pets) {
+      final ids = (pet['highlightPostIds'] as List? ?? const []).toSet();
+      pet['highlights'] = List<Json>.from(local['posts'] ?? [])
+          .where((post) => ids.contains(post['id']))
+          .toList();
+    }
     return {
       'id': targetId,
       'fullName': name ?? '',
@@ -597,6 +620,29 @@ class AppRepository implements PetRepository {
     }
     (local['pets'] as List).firstWhere((p) => p['id'] == id).addAll(data);
     await _save();
+  }
+
+  @override
+  Future<List<Json>> storyArchive(String petId) async {
+    if (!demo) {
+      final pet = Json.from((await api.dio.get('/pets/$petId')).data);
+      return List<Json>.from(
+        (pet['taggedPosts'] as List? ?? const [])
+            .map((tag) => Json.from(tag['post']))
+            .where(
+              (post) => (post['mediaUrls'] as List? ?? const []).isNotEmpty,
+            ),
+      );
+    }
+    return List<Json>.from(local['posts'] ?? [])
+        .where(
+          (post) =>
+              (post['mediaUrls'] as List? ?? const []).isNotEmpty &&
+              (post['taggedPets'] as List? ?? const []).any(
+                (tag) => tag['petId'] == petId || tag['pet']?['id'] == petId,
+              ),
+        )
+        .toList();
   }
 
   Json _demoPet(String id) => Json.from(
