@@ -1188,6 +1188,7 @@ class _HomePageState extends State<HomePage> {
     var frameTicks = 50;
     final videoTicks = <int, int>{};
     var paused = false;
+    var highlightsChanged = false;
     BuildContext? storyContext;
     StateSetter? updateStory;
     final timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
@@ -1393,6 +1394,7 @@ class _HomePageState extends State<HomePage> {
                                     await bloc.repository.updatePet(petId, {
                                       'highlightPostIds': ids.toList(),
                                     });
+                                    highlightsChanged = true;
                                     pet['highlightPostIds'] = ids.toList();
                                     updateStory?.call(() {});
                                     if (mounted) setState(() {});
@@ -1498,9 +1500,13 @@ class _HomePageState extends State<HomePage> {
           },
         ),
       ),
-    ).whenComplete(() {
+    ).whenComplete(() async {
       timer.cancel();
       pageController.dispose();
+      if (highlightsChanged) {
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+        if (mounted) bloc.add(LoadApp());
+      }
     });
   }
 

@@ -15,6 +15,7 @@ import 'package:petie/presentation/widgets/sos_map.dart';
 import 'package:petie/presentation/explore_page.dart';
 import 'package:petie/presentation/activity_page.dart';
 import 'package:petie/presentation/home_page.dart';
+import 'package:petie/presentation/profile_page.dart';
 import 'package:petie/presentation/new_chat_page.dart';
 import 'package:petie/presentation/app_bloc.dart';
 import 'package:latlong2/latlong.dart';
@@ -117,6 +118,43 @@ void main() {
       expect((pet['highlights'] as List).single['id'], 'old-story');
     },
   );
+  testWidgets('profile shows highlighted pet stories and opens them', (
+    tester,
+  ) async {
+    Map<String, dynamic>? openedPet;
+    final pet = <String, dynamic>{
+      'id': 'milo',
+      'name': 'Milo',
+      'highlightPostIds': ['story-1'],
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProfilePage(
+          state: AppState(
+            data: {
+              'profile': {'id': 'owner', 'fullName': 'Mai Anh'},
+              'pets': [pet],
+              'posts': <Map<String, dynamic>>[],
+            },
+          ),
+          onCreatePost: () {},
+          onEditProfile: () {},
+          onChangeAvatar: () {},
+          onRefresh: () {},
+          onPostSelected: (_) {},
+          onAddPet: () {},
+          onOpenPets: () {},
+          onOpenSos: () {},
+          onOpenHealth: () {},
+          onOpenPetHighlights: (value) => openedPet = value,
+        ),
+      ),
+    );
+    await tester.ensureVisible(find.text('Tin nổi bật'));
+    expect(find.text('Tin nổi bật'), findsOneWidget);
+    await tester.tap(find.text('Milo').last);
+    expect(openedPet?['id'], 'milo');
+  });
   test('video viewer only uses video media from a mixed post', () {
     expect(
       videoUrlsForPost({
