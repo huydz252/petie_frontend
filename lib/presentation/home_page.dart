@@ -130,6 +130,25 @@ class _HomePageState extends State<HomePage> {
     bloc.add(LoadApp());
   }
 
+  void _openSelectedPost(Json post) {
+    final videos = videoUrlsForPost(post);
+    if (videos.isEmpty) {
+      _comments(post);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _MediaViewerPage(
+          repository: bloc.repository,
+          firstPost: post,
+          initialVideoUrl: videos.first,
+          onComments: _comments,
+        ),
+      ),
+    );
+  }
+
   void _openPostAuthor(Json post, {BuildContext? overlayContext}) {
     final author = post['author'] as Map?;
     final id =
@@ -149,7 +168,7 @@ class _HomePageState extends State<HomePage> {
         builder: (_) => PublicProfilePage(
           repository: bloc.repository,
           userId: id,
-          onPostSelected: _comments,
+          onPostSelected: _openSelectedPost,
           onMessage: (user) => _startChat(
             user['id']?.toString() ?? id,
             name: user['fullName']?.toString(),
@@ -692,7 +711,7 @@ class _HomePageState extends State<HomePage> {
       setState(() => tab = 0);
       _create(state);
     },
-    onPostSelected: _comments,
+    onPostSelected: _openSelectedPost,
     onAddPet: () {
       if (!inline) Navigator.pop(context);
       setState(() => tab = 1);
@@ -821,7 +840,7 @@ class _HomePageState extends State<HomePage> {
         Navigator.pop(context);
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _comments(post);
+        if (mounted) _openSelectedPost(post);
       });
     } catch (_) {
       if (!mounted) return;
@@ -4490,7 +4509,7 @@ class _HomePageState extends State<HomePage> {
   void _openExplorePost(Json post) {
     if (!_desktopWeb) Navigator.pop(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _comments(post);
+      if (mounted) _openSelectedPost(post);
     });
   }
 
