@@ -175,6 +175,36 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Bé đi dạo'), findsOneWidget);
   });
+  testWidgets('closing a story waits for its route before teardown', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final repo = AppRepository(prefs);
+    repo.local['posts'] = [
+      {
+        'id': 'story-test',
+        'isStory': true,
+        'createdAt': DateTime.now().toIso8601String(),
+        'mediaUrls': ['https://example.com/milo.jpg'],
+        'taggedPets': [
+          {'petId': 'milo'},
+        ],
+      },
+    ];
+    await prefs.setString('demoData', jsonEncode(repo.local));
+    await tester.pumpWidget(PetieApp(prefs: prefs, demoMode: true));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Milo').first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.byTooltip('Đóng tin'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.takeException(), isNull);
+  });
   test('video viewer only uses video media from a mixed post', () {
     expect(
       videoUrlsForPost({

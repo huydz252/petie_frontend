@@ -1205,6 +1205,7 @@ class _HomePageState extends State<HomePage> {
       if (elapsedTicks >= frameTicks - 1) {
         elapsedTicks = 0;
         if (activeStory == frames.length - 1) {
+          paused = true;
           Navigator.pop(currentContext);
         } else {
           pageController.nextPage(
@@ -1220,7 +1221,7 @@ class _HomePageState extends State<HomePage> {
     if (petId != null) {
       setState(() => viewedStories.add(petId));
     }
-    showDialog<void>(
+    final storyRoute = DialogRoute<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: .9),
       builder: (dialogContext) => Dialog(
@@ -1504,14 +1505,12 @@ class _HomePageState extends State<HomePage> {
           },
         ),
       ),
-    ).whenComplete(() async {
-      timer.cancel();
-      pageController.dispose();
-      if (highlightsChanged) {
-        await Future<void>.delayed(const Duration(milliseconds: 350));
-        if (mounted) bloc.add(LoadApp());
-      }
-    });
+    );
+    await Navigator.of(context, rootNavigator: true).push(storyRoute);
+    timer.cancel();
+    await storyRoute.completed;
+    pageController.dispose();
+    if (highlightsChanged && mounted) bloc.add(LoadApp());
   }
 
   Widget _post(Json p) {
@@ -4378,7 +4377,7 @@ class _HomePageState extends State<HomePage> {
       }
     }
 
-    final didPost = await showDialog<bool>(
+    final composerRoute = DialogRoute<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, updateDialog) => AlertDialog(
@@ -4657,9 +4656,13 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
     );
-    // Release the dialog's inherited widget dependencies before changing the
-    // feed beneath it. This also keeps the controller alive during its exit.
-    await Future<void>.delayed(const Duration(milliseconds: 350));
+    final didPost = await Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(composerRoute);
+    // A pop completes before the exit animation. Wait until the dialog's
+    // overlay is gone before disposing its controller or refreshing the feed.
+    await composerRoute.completed;
     captionController.dispose();
     if (didPost == true && mounted) bloc.add(LoadApp());
   }
